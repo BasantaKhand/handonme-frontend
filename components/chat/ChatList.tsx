@@ -1,0 +1,77 @@
+"use client";
+
+import { cn, getInitials, timeAgo } from "@/lib/utils";
+import { useAuthStore } from "@/store/useAuthStore";
+import type { Chat, Message, User } from "@/types";
+
+interface ChatListProps {
+  chats: Chat[];
+  activeChatId: string | null;
+  onSelect: (chatId: string) => void;
+}
+
+function otherParticipant(chat: Chat, currentUserId?: string): User | undefined {
+  return (
+    chat.participants?.find((p) => p._id !== currentUserId) ||
+    chat.participants?.[0]
+  );
+}
+
+export default function ChatList({
+  chats,
+  activeChatId,
+  onSelect,
+}: ChatListProps) {
+  const user = useAuthStore((s) => s.user);
+  const currentId = user?._id || user?.id;
+
+  if (!chats.length) {
+    return (
+      <div className="p-6 text-center text-sm text-muted">
+        No conversations yet.
+      </div>
+    );
+  }
+
+  return (
+    <ul className="divide-y divide-mint-dark">
+      {chats.map((chat) => {
+        const partner = otherParticipant(chat, currentId);
+        const last =
+          typeof chat.lastMessage === "object"
+            ? (chat.lastMessage as Message)
+            : undefined;
+        const active = chat._id === activeChatId;
+
+        return (
+          <li key={chat._id}>
+            <button
+              onClick={() => onSelect(chat._id)}
+              className={cn(
+                "flex w-full items-center gap-3 px-4 py-3 text-left transition-colors",
+                active ? "bg-mint" : "hover:bg-mint/60"
+              )}
+            >
+              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-forest-light text-sm font-semibold text-white">
+                {getInitials(partner?.name)}
+              </span>
+              <span className="min-w-0 flex-1">
+                <span className="flex items-center justify-between">
+                  <span className="truncate font-medium text-dark">
+                    {partner?.name || "Unknown"}
+                  </span>
+                  <span className="ml-2 shrink-0 text-[11px] text-muted">
+                    {timeAgo(last?.createdAt || chat.updatedAt)}
+                  </span>
+                </span>
+                <span className="block truncate text-xs text-muted">
+                  {last?.content || "Start the conversation"}
+                </span>
+              </span>
+            </button>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
