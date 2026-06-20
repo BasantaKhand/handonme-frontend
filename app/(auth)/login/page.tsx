@@ -23,7 +23,14 @@ export default function LoginPage() {
 
   const onSubmit = async (values: LoginInput) => {
     try {
-      await login(values.email, values.password);
+      const result = await login(values.email, values.password);
+      if (result.needsVerification) {
+        toast("Please verify your email to continue.");
+        router.push(
+          `/verify?email=${encodeURIComponent(result.email ?? values.email)}`
+        );
+        return;
+      }
       toast.success("Welcome back!");
       router.push("/dashboard");
     } catch (error) {
