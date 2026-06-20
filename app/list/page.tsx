@@ -123,7 +123,7 @@ export default function ListBookPage() {
                 type="number"
                 min={0}
                 error={errors.price?.message}
-                {...register("price")}
+                {...register("price", { valueAsNumber: true })}
               />
               <Input
                 label="Location (optional)"
