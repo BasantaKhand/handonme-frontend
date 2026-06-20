@@ -34,19 +34,42 @@ api.interceptors.request.use((config) => {
   return config;
 });
 
-// Surface a normalized error message and handle expired sessions.
+// Error shape surfaced to callers: normalized message plus the raw payload
+// (so flows like login can read `needsVerification` / `email`).
+export interface ApiError extends Error {
+  status?: number;
+  data?: {
+    success?: boolean;
+    message?: string;
+    needsVerification?: boolean;
+    email?: string;
+    errors?: { msg: string }[];
+  };
+}
+
 api.interceptors.response.use(
   (response) => response,
   (error) => {
     const status = error.response?.status;
-    if (status === 401 && typeof window !== "undefined") {
+    const data = error.response?.data;
+    const url: string = error.config?.url || "";
+
+    // Clear an expired/invalid session token, but not for auth endpoints
+    // where a 401 just means bad credentials (no token to clear).
+    if (status === 401 && typeof window !== "undefined" && !url.includes("/auth/")) {
       clearToken();
     }
+
     const message =
-      error.response?.data?.message ||
+      data?.message ||
+      data?.errors?.[0]?.msg ||
       error.message ||
       "Something went wrong";
-    return Promise.reject(new Error(message));
+
+    const err = new Error(message) as ApiError;
+    err.status = status;
+    err.data = data;
+    return Promise.reject(err);
   }
 );
 
