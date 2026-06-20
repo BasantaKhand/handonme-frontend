@@ -26,7 +26,9 @@ export const bookSchema = z.object({
   description: z.string().optional(),
   condition: z.enum(["Like New", "Good", "Fair", "Worn"]),
   exchangeType: z.enum(["Cash", "Swap", "Both", "Free"]),
-  price: z.coerce.number().min(0, "Price cannot be negative"),
+  price: z
+    .number({ message: "Price must be a number" })
+    .min(0, "Price cannot be negative"),
   location: z.string().optional(),
 });
 
