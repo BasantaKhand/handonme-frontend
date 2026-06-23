@@ -1,12 +1,19 @@
 "use client";
 
 import { use, useEffect, useState } from "react";
-import { MapPin, Eye, MessageCircle, Star } from "lucide-react";
+import Link from "next/link";
 import toast from "react-hot-toast";
 import api from "@/lib/api";
 import Badge from "@/components/ui/Badge";
 import Button from "@/components/ui/Button";
-import { formatPrice, getInitials, resolveImageUrl } from "@/lib/utils";
+import {
+  formatDate,
+  getInitials,
+  priceLabel,
+  resolveImageUrl,
+  subjectEmoji,
+  timeAgo,
+} from "@/lib/utils";
 import type { Book, User } from "@/types";
 
 export default function BookDetailPage({
@@ -33,123 +40,175 @@ export default function BookDetailPage({
 
   if (loading) {
     return (
-      <div className="mx-auto max-w-5xl px-4 py-10">
-        <div className="h-96 animate-pulse rounded-2xl bg-white" />
+      <div className="mx-auto max-w-[1400px] px-5 py-10 md:px-12">
+        <div className="h-96 animate-pulse rounded-[14px] bg-white" />
       </div>
     );
   }
 
   if (!book) {
     return (
-      <div className="mx-auto max-w-5xl px-4 py-20 text-center">
+      <div className="mx-auto max-w-[1400px] px-5 py-20 text-center md:px-12">
         <p className="text-lg text-muted">This book could not be found.</p>
+        <Link href="/search" className="mt-3 inline-block font-semibold text-forest">
+          ← Back to browse
+        </Link>
       </div>
     );
   }
 
   const seller = typeof book.seller === "object" ? (book.seller as User) : null;
   const cover = book.photos?.[0] ? resolveImageUrl(book.photos[0]) : "";
+  const emoji = subjectEmoji(book.subject, book.title);
 
   const startChat = async () => {
     try {
-      await api.post("/chats", {
-        book: book._id,
-        recipient: seller?._id,
-      });
+      await api.post("/chats", { book: book._id, recipient: seller?._id });
       toast.success("Chat started — check your Messages.");
     } catch (error) {
-      toast.error(
-        error instanceof Error ? error.message : "Could not start chat"
-      );
+      toast.error(error instanceof Error ? error.message : "Could not start chat");
     }
   };
 
   return (
-    <div className="mx-auto max-w-5xl px-4 py-10">
-      <div className="grid gap-8 md:grid-cols-2">
-        {/* Gallery */}
+    <>
+      {/* Breadcrumb */}
+      <div className="mx-auto flex max-w-[1400px] items-center gap-2 px-5 pt-5 text-[13px] text-muted md:px-12">
+        <Link href="/" className="text-forest">Home</Link>
+        <span>›</span>
+        <Link href="/search" className="text-forest">Browse</Link>
+        <span>›</span>
+        <span>{book.title}</span>
+      </div>
+
+      <div className="mx-auto grid max-w-[1400px] gap-10 px-5 py-10 md:grid-cols-[1fr_380px] md:px-12">
+        {/* Left: gallery + description */}
         <div>
-          <div className="aspect-[4/3] overflow-hidden rounded-2xl border border-mint-dark bg-mint">
+          <div className="flex h-[360px] items-center justify-center overflow-hidden rounded-[14px] bg-mint text-[100px]">
             {cover ? (
               // eslint-disable-next-line @next/next/no-img-element
-              <img
-                src={cover}
-                alt={book.title}
-                className="h-full w-full object-cover"
-              />
+              <img src={cover} alt={book.title} className="h-full w-full object-cover" />
             ) : (
-              <div className="flex h-full w-full items-center justify-center text-6xl">
-                📖
-              </div>
+              <span aria-hidden>{emoji}</span>
             )}
           </div>
-          {book.photos?.length > 1 && (
-            <div className="mt-3 flex gap-2">
+
+          {book.photos && book.photos.length > 1 && (
+            <div className="mt-3 flex gap-2.5">
               {book.photos.slice(0, 4).map((p, i) => (
                 // eslint-disable-next-line @next/next/no-img-element
                 <img
                   key={i}
                   src={resolveImageUrl(p)}
                   alt=""
-                  className="h-16 w-16 rounded-lg border border-mint-dark object-cover"
+                  className="h-[72px] w-[72px] rounded-lg border-2 border-transparent object-cover hover:border-forest"
                 />
               ))}
             </div>
           )}
+
+          <div className="mt-7">
+            <div className="font-display mb-3 text-lg font-bold text-dark">Description</div>
+            <p className="text-sm leading-relaxed text-muted">
+              {book.description || "No description provided for this listing."}
+            </p>
+          </div>
         </div>
 
-        {/* Details */}
+        {/* Right: purchase panel */}
         <div>
-          <div className="flex flex-wrap items-center gap-2">
-            <Badge variant="success">{book.condition}</Badge>
-            <Badge variant="outline">{book.exchangeType}</Badge>
-            <Badge variant="neutral">{book.status}</Badge>
+          <div className="font-display text-3xl font-extrabold text-forest">
+            {priceLabel(book.price, book.exchangeType)}
+          </div>
+          <div className="font-display my-2 text-[22px] font-bold text-dark">
+            {book.title}
+          </div>
+          <div className="mb-4 flex flex-wrap gap-2">
+            <Badge variant="green">✓ {book.status}</Badge>
+            <Badge variant="green">{book.condition}</Badge>
+            {book.exchangeType !== "Cash" && (
+              <Badge variant="blue">
+                {book.exchangeType === "Both" ? "Cash + Swap" : book.exchangeType}
+              </Badge>
+            )}
           </div>
 
-          <h1 className="mt-3 text-3xl font-bold text-dark">{book.title}</h1>
-          <p className="mt-1 text-muted">by {book.author}</p>
+          <table className="w-full border-collapse">
+            <tbody>
+              <SpecRow label="Author" value={book.author} />
+              {book.edition && <SpecRow label="Edition" value={book.edition} />}
+              {book.subject && <SpecRow label="Subject" value={book.subject} />}
+              <SpecRow label="Condition" value={book.condition} />
+              <SpecRow label="Exchange Type" value={book.exchangeType} />
+              {book.location && <SpecRow label="Location" value={book.location} />}
+              <SpecRow label="Listed" value={timeAgo(book.createdAt) || formatDate(book.createdAt)} />
+            </tbody>
+          </table>
 
-          <p className="mt-4 text-3xl font-extrabold text-forest">
-            {formatPrice(book.price, book.exchangeType)}
-          </p>
-
-          <div className="mt-4 flex items-center gap-4 text-sm text-muted">
-            <span className="flex items-center gap-1">
-              <MapPin size={14} /> {book.location || "Unknown"}
-            </span>
-            <span className="flex items-center gap-1">
-              <Eye size={14} /> {book.views ?? 0} views
-            </span>
-          </div>
-
-          {book.description && (
-            <p className="mt-5 text-sm leading-relaxed text-mid">
-              {book.description}
-            </p>
-          )}
-
-          {/* Seller */}
+          {/* Seller box */}
           {seller && (
-            <div className="mt-6 flex items-center gap-3 rounded-2xl border border-mint-dark bg-white p-4">
-              <span className="flex h-11 w-11 items-center justify-center rounded-full bg-forest-light text-sm font-semibold text-white">
-                {getInitials(seller.name)}
-              </span>
-              <div className="flex-1">
-                <p className="font-medium text-dark">{seller.name}</p>
-                <p className="flex items-center gap-1 text-xs text-muted">
-                  <Star size={12} className="fill-amber-400 text-amber-400" />
-                  {seller.rating ?? 0} · {seller.totalExchanges ?? 0} exchanges
-                </p>
+            <div className="mt-4 rounded-xl bg-mint p-5">
+              <div className="mb-3 flex items-center gap-3">
+                <div className="flex h-12 w-12 items-center justify-center rounded-full bg-forest text-lg font-bold text-white">
+                  {getInitials(seller.name)}
+                </div>
+                <div>
+                  <div className="flex items-center gap-1.5 text-[15px] font-bold text-dark">
+                    {seller.name}
+                    {seller.verificationBadge && seller.verificationBadge !== "None" && (
+                      <Badge variant="verified" className="px-2 py-0.5 text-[10px]">
+                        ✓ Verified
+                      </Badge>
+                    )}
+                  </div>
+                  <div className="text-xs text-muted">
+                    ⭐ {seller.rating?.toFixed(1) ?? "New"} · {seller.totalExchanges ?? 0} exchanges
+                  </div>
+                </div>
               </div>
+              {seller.location && (
+                <div className="text-xs text-muted">📍 {seller.location}</div>
+              )}
             </div>
           )}
 
-          <Button onClick={startChat} className="mt-6 w-full" size="lg">
-            <MessageCircle size={18} />
-            Message seller
+          <div className="mt-4 flex gap-2.5">
+            {book.exchangeType !== "Cash" && (
+              <Button variant="outline" className="flex-1" onClick={startChat}>
+                🔄 Propose Swap
+              </Button>
+            )}
+            <Button className="flex-1" onClick={startChat}>
+              💬 Message Seller
+            </Button>
+          </div>
+          <Button
+            variant="ghost"
+            className="mt-2 w-full"
+            onClick={() => toast.success("Saved to wishlist")}
+          >
+            🔖 Save to Wishlist
           </Button>
+
+          <div className="mt-4 rounded-[10px] bg-mint px-3.5 py-3 text-xs text-forest">
+            🛡️ <strong>Safety Note:</strong> Always meet in a public place.
+            HandOnMe will suggest a safe spot near you when you schedule a meetup.
+          </div>
         </div>
       </div>
-    </div>
+    </>
+  );
+}
+
+function SpecRow({ label, value }: { label: string; value: string }) {
+  return (
+    <tr>
+      <td className="w-2/5 border-b border-mint-dark py-2.5 text-sm text-muted">
+        {label}
+      </td>
+      <td className="border-b border-mint-dark py-2.5 text-sm font-semibold text-dark">
+        {value}
+      </td>
+    </tr>
   );
 }
