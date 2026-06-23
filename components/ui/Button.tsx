@@ -1,7 +1,7 @@
 import { ButtonHTMLAttributes, forwardRef } from "react";
 import { cn } from "@/lib/utils";
 
-type Variant = "primary" | "secondary" | "outline" | "ghost" | "danger";
+type Variant = "primary" | "outline" | "ghost" | "white" | "danger";
 type Size = "sm" | "md" | "lg";
 
 interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
@@ -12,19 +12,18 @@ interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
 
 const variants: Record<Variant, string> = {
   primary:
-    "bg-forest text-white hover:bg-forest-deep focus-visible:ring-forest",
-  secondary:
-    "bg-mint text-forest-deep hover:bg-mint-dark focus-visible:ring-forest",
+    "bg-forest text-white hover:bg-forest-deep hover:-translate-y-0.5 hover:shadow-card focus-visible:ring-forest",
   outline:
-    "border border-forest text-forest bg-transparent hover:bg-mint focus-visible:ring-forest",
+    "border-2 border-forest text-forest bg-transparent hover:bg-mint focus-visible:ring-forest",
   ghost: "bg-transparent text-mid hover:bg-mint focus-visible:ring-forest",
-  danger: "bg-red-600 text-white hover:bg-red-700 focus-visible:ring-red-500",
+  white: "bg-white text-forest hover:bg-mint focus-visible:ring-forest",
+  danger: "bg-warn text-white hover:bg-red-700 focus-visible:ring-red-500",
 };
 
 const sizes: Record<Size, string> = {
-  sm: "h-9 px-3 text-sm",
-  md: "h-11 px-5 text-sm",
-  lg: "h-12 px-7 text-base",
+  sm: "px-[18px] py-[9px] text-[13px]",
+  md: "px-6 py-3 text-sm",
+  lg: "px-9 py-4 text-base",
 };
 
 const Button = forwardRef<HTMLButtonElement, ButtonProps>(
@@ -37,7 +36,7 @@ const Button = forwardRef<HTMLButtonElement, ButtonProps>(
         ref={ref}
         disabled={disabled || isLoading}
         className={cn(
-          "inline-flex items-center justify-center gap-2 rounded-full font-semibold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60",
+          "inline-flex items-center justify-center gap-2 rounded-full font-semibold transition-all focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60 disabled:hover:translate-y-0 disabled:hover:shadow-none",
           variants[variant],
           sizes[size],
           className
