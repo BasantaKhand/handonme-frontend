@@ -26,13 +26,11 @@ export default function Navbar() {
   const [menuOpen, setMenuOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement | null>(null);
 
-  // Hydrate the session once on first mount.
   useEffect(() => {
     if (!initialized) loadUser();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // Close the account dropdown when clicking outside.
   useEffect(() => {
     const onClick = (e: MouseEvent) => {
       if (menuRef.current && !menuRef.current.contains(e.target as Node)) {
@@ -51,31 +49,34 @@ export default function Navbar() {
     router.push("/");
   };
 
+  const isActive = (href: string) =>
+    href === "/" ? pathname === "/" : pathname.startsWith(href);
+
   return (
-    <header className="sticky top-0 z-40 border-b border-mint-dark bg-cream/90 backdrop-blur">
-      <nav className="mx-auto flex h-16 max-w-6xl items-center justify-between px-4">
+    <header className="sticky top-0 z-50 border-b border-mint-dark bg-cream/90 backdrop-blur-md">
+      <nav className="mx-auto flex h-[68px] max-w-[1400px] items-center justify-between px-5 md:px-12">
         {/* Logo */}
-        <Link href="/" className="flex items-center gap-2 text-lg font-bold text-forest-deep">
+        <Link
+          href="/"
+          className="font-display flex items-center gap-2 text-[22px] font-bold text-forest"
+        >
           <span aria-hidden>📚</span>
           <span>HandOnMe</span>
         </Link>
 
         {/* Desktop links */}
-        <ul className="hidden items-center gap-1 md:flex">
+        <ul className="hidden items-center gap-8 md:flex">
           {navLinks.map((link) => {
-            const active =
-              link.href === "/"
-                ? pathname === "/"
-                : pathname.startsWith(link.href);
+            const active = isActive(link.href);
             return (
               <li key={link.href}>
                 <Link
                   href={link.href}
                   className={cn(
-                    "rounded-full px-3 py-2 text-sm font-medium transition-colors",
+                    "border-b-2 py-2 text-sm font-medium transition-colors",
                     active
-                      ? "bg-mint text-forest-deep"
-                      : "text-mid hover:bg-mint hover:text-forest-deep"
+                      ? "border-forest text-forest"
+                      : "border-transparent text-mid hover:text-forest"
                   )}
                 >
                   {link.label}
@@ -86,39 +87,37 @@ export default function Navbar() {
         </ul>
 
         {/* Right side actions */}
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-4">
           {isAuthenticated && user ? (
             <>
               <button
                 aria-label="Notifications"
-                className="relative hidden rounded-full p-2 text-mid hover:bg-mint hover:text-forest-deep md:inline-flex"
+                className="relative hidden text-xl md:inline-flex"
               >
-                <Bell size={20} />
-                <span className="absolute right-1.5 top-1.5 h-2 w-2 rounded-full bg-forest-light" />
+                🔔
               </button>
 
               <Link
                 href="/list"
-                className="hidden items-center gap-1.5 rounded-full bg-forest px-4 py-2 text-sm font-semibold text-white hover:bg-forest-deep md:inline-flex"
+                className="hidden items-center gap-1.5 rounded-full bg-forest px-[18px] py-[9px] text-[13px] font-semibold text-white transition-all hover:-translate-y-0.5 hover:bg-forest-deep hover:shadow-card md:inline-flex"
               >
-                <Plus size={16} />
+                <Plus size={15} />
                 List a Book
               </Link>
 
-              {/* Account dropdown */}
               <div className="relative" ref={menuRef}>
                 <button
                   onClick={() => setMenuOpen((v) => !v)}
                   aria-label="Account menu"
                   aria-haspopup="menu"
                   aria-expanded={menuOpen}
-                  className="flex h-9 w-9 items-center justify-center rounded-full bg-forest-light text-sm font-semibold text-white"
+                  className="flex h-9 w-9 items-center justify-center rounded-full bg-forest text-sm font-bold text-white"
                 >
                   {getInitials(user.name)}
                 </button>
 
                 {menuOpen && (
-                  <div className="absolute right-0 mt-2 w-52 overflow-hidden rounded-xl border border-mint-dark bg-white shadow-lg">
+                  <div className="absolute right-0 mt-2 w-52 overflow-hidden rounded-xl border border-mint-dark bg-white shadow-card-lg">
                     <div className="border-b border-mint-dark px-4 py-3">
                       <p className="truncate text-sm font-semibold text-dark">
                         {user.name}
@@ -141,7 +140,7 @@ export default function Navbar() {
                     </Link>
                     <button
                       onClick={handleLogout}
-                      className="flex w-full items-center gap-2 border-t border-mint-dark px-4 py-2.5 text-left text-sm text-red-600 hover:bg-red-50"
+                      className="flex w-full items-center gap-2 border-t border-mint-dark px-4 py-2.5 text-left text-sm text-warn hover:bg-red-50"
                     >
                       <LogOut size={16} /> Log out
                     </button>
@@ -150,15 +149,22 @@ export default function Navbar() {
               </div>
             </>
           ) : (
-            <Link
-              href="/login"
-              className="hidden rounded-full bg-forest px-5 py-2 text-sm font-semibold text-white hover:bg-forest-deep md:inline-flex"
-            >
-              Log in
-            </Link>
+            <div className="hidden items-center gap-3 md:flex">
+              <Link
+                href="/login"
+                className="text-sm font-medium text-mid hover:text-forest"
+              >
+                Log in
+              </Link>
+              <Link
+                href="/signup"
+                className="rounded-full bg-forest px-[18px] py-[9px] text-[13px] font-semibold text-white transition-all hover:-translate-y-0.5 hover:bg-forest-deep hover:shadow-card"
+              >
+                Get Started
+              </Link>
+            </div>
           )}
 
-          {/* Mobile toggle */}
           <button
             aria-label="Toggle menu"
             className="rounded-full p-2 text-mid hover:bg-mint md:hidden"
@@ -171,13 +177,18 @@ export default function Navbar() {
 
       {/* Mobile menu */}
       {open && (
-        <div className="border-t border-mint-dark bg-cream px-4 py-2 md:hidden">
+        <div className="border-t border-mint-dark bg-cream px-5 py-2 md:hidden">
           {navLinks.map((link) => (
             <Link
               key={link.href}
               href={link.href}
               onClick={() => setOpen(false)}
-              className="block rounded-lg px-3 py-2 text-sm font-medium text-mid hover:bg-mint"
+              className={cn(
+                "block rounded-lg px-3 py-2 text-sm font-medium",
+                isActive(link.href)
+                  ? "bg-mint text-forest"
+                  : "text-mid hover:bg-mint"
+              )}
             >
               {link.label}
             </Link>
@@ -185,7 +196,7 @@ export default function Navbar() {
           {isAuthenticated && user ? (
             <button
               onClick={handleLogout}
-              className="mt-1 flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm font-medium text-red-600 hover:bg-red-50"
+              className="mt-1 flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm font-medium text-warn hover:bg-red-50"
             >
               <LogOut size={16} /> Log out
             </button>
