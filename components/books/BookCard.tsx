@@ -1,68 +1,77 @@
 import Link from "next/link";
-import { MapPin, Eye } from "lucide-react";
 import Badge from "@/components/ui/Badge";
-import { formatPrice, resolveImageUrl } from "@/lib/utils";
-import type { Book } from "@/types";
+import { resolveImageUrl, subjectEmoji, priceLabel } from "@/lib/utils";
+import type { Book, User } from "@/types";
 
-const conditionVariant: Record<
-  string,
-  "success" | "default" | "warning" | "neutral"
-> = {
-  "Like New": "success",
-  Good: "default",
-  Fair: "warning",
-  Worn: "neutral",
+const conditionVariant: Record<string, "green" | "warn" | "red"> = {
+  "Like New": "green",
+  Good: "green",
+  Fair: "warn",
+  Worn: "red",
 };
 
 export default function BookCard({ book }: { book: Book }) {
   const cover = book.photos?.[0] ? resolveImageUrl(book.photos[0]) : "";
+  const seller = typeof book.seller === "object" ? (book.seller as User) : null;
+  const swapLabel =
+    book.exchangeType === "Swap"
+      ? "Swap Only"
+      : book.exchangeType === "Both"
+        ? "Cash + Swap"
+        : book.exchangeType === "Free"
+          ? "Free"
+          : null;
 
   return (
     <Link
       href={`/book/${book._id}`}
-      className="group flex flex-col overflow-hidden rounded-2xl border border-mint-dark bg-white shadow-sm transition-shadow hover:shadow-md"
+      className="group block overflow-hidden rounded-[14px] border border-mint-dark bg-white shadow-card transition-all duration-200 hover:-translate-y-1 hover:shadow-card-lg"
     >
-      <div className="relative aspect-[4/3] overflow-hidden bg-mint">
+      {/* Thumbnail */}
+      <div className="flex h-40 items-center justify-center bg-mint text-6xl">
         {cover ? (
           // eslint-disable-next-line @next/next/no-img-element
           <img
             src={cover}
             alt={book.title}
-            className="h-full w-full object-cover transition-transform group-hover:scale-105"
+            className="h-full w-full object-cover"
           />
         ) : (
-          <div className="flex h-full w-full items-center justify-center text-4xl">
-            📖
-          </div>
+          <span aria-hidden>{subjectEmoji(book.subject, book.title)}</span>
         )}
-        <span className="absolute left-2 top-2">
+      </div>
+
+      {/* Body */}
+      <div className="p-4">
+        <h3 className="font-display mb-1 line-clamp-2 text-[15px] font-semibold leading-tight text-dark">
+          {book.title}
+        </h3>
+        <p className="mb-2.5 line-clamp-1 text-xs text-muted">{book.author}</p>
+        <div className="text-xl font-bold text-forest">
+          {priceLabel(book.price, book.exchangeType)}
+        </div>
+
+        <div className="mt-2 flex flex-wrap gap-1.5">
           <Badge variant={conditionVariant[book.condition] ?? "neutral"}>
             {book.condition}
           </Badge>
-        </span>
-      </div>
-
-      <div className="flex flex-1 flex-col p-4">
-        <h3 className="line-clamp-1 font-semibold text-dark">{book.title}</h3>
-        <p className="line-clamp-1 text-sm text-muted">{book.author}</p>
-
-        <div className="mt-3 flex items-center justify-between">
-          <span className="text-base font-bold text-forest">
-            {formatPrice(book.price, book.exchangeType)}
-          </span>
-          <Badge variant="outline">{book.exchangeType}</Badge>
+          {swapLabel && book.exchangeType !== "Free" && (
+            <Badge variant="warn">{swapLabel}</Badge>
+          )}
+          {book.location && <Badge variant="outline">{book.location}</Badge>}
         </div>
 
-        <div className="mt-3 flex items-center justify-between text-xs text-muted">
-          <span className="flex items-center gap-1">
-            <MapPin size={12} />
-            {book.location || "Unknown"}
-          </span>
-          <span className="flex items-center gap-1">
-            <Eye size={12} />
-            {book.views ?? 0}
-          </span>
-        </div>
+        {seller && (
+          <div className="mt-2 flex items-center gap-1 text-xs text-muted">
+            <span className="text-gold">⭐</span>
+            {seller.rating ? seller.rating.toFixed(1) : "New"} · {seller.name}
+            {seller.verificationBadge && seller.verificationBadge !== "None" && (
+              <Badge variant="verified" className="ml-1 px-1.5 py-0.5 text-[10px]">
+                ✓
+              </Badge>
+            )}
+          </div>
+        )}
       </div>
     </Link>
   );
