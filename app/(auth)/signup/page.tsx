@@ -7,9 +7,17 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import toast from "react-hot-toast";
 import { signupSchema, type SignupInput } from "@/lib/validations";
 import { useAuthStore } from "@/store/useAuthStore";
-import Card, { CardBody } from "@/components/ui/Card";
 import Input from "@/components/ui/Input";
 import Button from "@/components/ui/Button";
+
+const features = [
+  { icon: "🔍", title: "Smart Book Discovery", desc: "Find books by subject, condition, and distance" },
+  { icon: "✅", title: "Verified Community", desc: "Every user verified for safe exchanges" },
+  { icon: "💬", title: "In-App Messaging", desc: "Chat and schedule meetups without WhatsApp" },
+  { icon: "🤝", title: "Safe Meetups", desc: "Verified public spots suggested for every exchange" },
+];
+
+const cities = ["Kathmandu", "Pokhara", "Lalitpur", "Bhaktapur"];
 
 export default function SignupPage() {
   const router = useRouter();
@@ -37,59 +45,69 @@ export default function SignupPage() {
   };
 
   return (
-    <Card>
-      <CardBody>
-        <h1 className="text-2xl font-bold text-dark">Create your account</h1>
-        <p className="mt-1 text-sm text-muted">
-          Join HandOnMe and start sharing books today.
-        </p>
+    <div className="grid min-h-[calc(100vh-68px)] md:grid-cols-2">
+      {/* Left brand panel */}
+      <div className="hidden flex-col justify-center bg-gradient-to-br from-forest-deep to-forest p-14 md:flex">
+        <div className="font-display text-3xl font-extrabold text-white">📚 HandOnMe</div>
+        <div className="mb-12 mt-1 text-[15px] text-white/70">Nepal&apos;s Local Book Exchange</div>
+        {features.map((f) => (
+          <div key={f.title} className="mb-5 flex gap-3.5">
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[10px] bg-white/15 text-lg">
+              {f.icon}
+            </div>
+            <div>
+              <div className="mb-0.5 font-semibold text-white">{f.title}</div>
+              <div className="text-[13px] text-white/60">{f.desc}</div>
+            </div>
+          </div>
+        ))}
+      </div>
 
-        <form onSubmit={handleSubmit(onSubmit)} className="mt-6 space-y-4">
-          <Input
-            label="Full name"
-            placeholder="Jane Reader"
-            error={errors.name?.message}
-            {...field("name")}
-          />
-          <Input
-            label="Email"
-            type="email"
-            placeholder="you@example.com"
-            error={errors.email?.message}
-            {...field("email")}
-          />
-          <Input
-            label="Location (optional)"
-            placeholder="Kathmandu"
-            error={errors.location?.message}
-            {...field("location")}
-          />
-          <Input
-            label="Password"
-            type="password"
-            placeholder="At least 6 characters"
-            error={errors.password?.message}
-            {...field("password")}
-          />
-          <Input
-            label="Confirm password"
-            type="password"
-            placeholder="Re-enter your password"
-            error={errors.confirmPassword?.message}
-            {...field("confirmPassword")}
-          />
-          <Button type="submit" className="w-full" isLoading={isSubmitting}>
-            Create account
-          </Button>
-        </form>
+      {/* Right form */}
+      <div className="flex flex-col justify-center bg-cream p-8 md:p-14">
+        <div className="mx-auto w-full max-w-[400px]">
+          <div className="font-display text-[28px] font-extrabold text-dark">Create Account</div>
+          <div className="mb-7 mt-1 text-sm text-muted">Join 1,800+ students saving on books</div>
 
-        <p className="mt-5 text-center text-sm text-muted">
-          Already have an account?{" "}
-          <Link href="/login" className="font-semibold text-forest">
-            Log in
-          </Link>
-        </p>
-      </CardBody>
-    </Card>
+          <button
+            type="button"
+            onClick={() => toast("Social sign-in coming soon")}
+            className="mb-3 flex w-full items-center justify-center gap-2.5 rounded-[10px] border-[1.5px] border-mint-dark bg-white py-3.5 text-sm font-semibold transition-colors hover:border-forest hover:bg-mint"
+          >
+            🇬 Continue with Google
+          </button>
+
+          <div className="my-5 flex items-center gap-4 text-[13px] text-muted before:h-px before:flex-1 before:bg-mint-dark after:h-px after:flex-1 after:bg-mint-dark">
+            or sign up with email
+          </div>
+
+          <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
+            <Input label="Full Name" placeholder="Basanta Thakuri" error={errors.name?.message} {...field("name")} />
+            <Input label="Email Address" type="email" placeholder="basanta@example.com" error={errors.email?.message} {...field("email")} />
+            <div>
+              <label className="mb-1.5 block text-[13px] font-semibold text-mid">Location</label>
+              <select
+                className="w-full rounded-[10px] border-[1.5px] border-mint-dark bg-white px-4 py-3 text-sm text-dark focus:border-forest focus:outline-none"
+                {...field("location")}
+              >
+                {cities.map((c) => (
+                  <option key={c}>{c}</option>
+                ))}
+              </select>
+            </div>
+            <Input label="Password" type="password" placeholder="At least 6 characters" error={errors.password?.message} {...field("password")} />
+            <Input label="Confirm Password" type="password" placeholder="Re-enter your password" error={errors.confirmPassword?.message} {...field("confirmPassword")} />
+            <Button type="submit" size="lg" className="w-full" isLoading={isSubmitting}>
+              Create Account →
+            </Button>
+          </form>
+
+          <div className="mt-5 text-center text-sm text-muted">
+            Already have an account?{" "}
+            <Link href="/login" className="font-semibold text-forest">Sign In</Link>
+          </div>
+        </div>
+      </div>
+    </div>
   );
 }
