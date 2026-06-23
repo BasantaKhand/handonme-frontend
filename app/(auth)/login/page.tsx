@@ -7,9 +7,14 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import toast from "react-hot-toast";
 import { loginSchema, type LoginInput } from "@/lib/validations";
 import { useAuthStore } from "@/store/useAuthStore";
-import Card, { CardBody } from "@/components/ui/Card";
 import Input from "@/components/ui/Input";
 import Button from "@/components/ui/Button";
+
+const highlights = [
+  { icon: "📚", title: "2,400+ Books", desc: "Textbooks, novels, and references near you" },
+  { icon: "💸", title: "Save up to 70%", desc: "Buy second-hand or swap what you own" },
+  { icon: "🤝", title: "Safe Exchanges", desc: "Verified members and public meetup spots" },
+];
 
 export default function LoginPage() {
   const router = useRouter();
@@ -26,9 +31,7 @@ export default function LoginPage() {
       const result = await login(values.email, values.password);
       if (result.needsVerification) {
         toast("Please verify your email to continue.");
-        router.push(
-          `/verify?email=${encodeURIComponent(result.email ?? values.email)}`
-        );
+        router.push(`/verify?email=${encodeURIComponent(result.email ?? values.email)}`);
         return;
       }
       toast.success("Welcome back!");
@@ -39,40 +42,44 @@ export default function LoginPage() {
   };
 
   return (
-    <Card>
-      <CardBody>
-        <h1 className="text-2xl font-bold text-dark">Welcome back</h1>
-        <p className="mt-1 text-sm text-muted">
-          Log in to manage your listings and messages.
-        </p>
+    <div className="grid min-h-[calc(100vh-68px)] md:grid-cols-2">
+      {/* Left brand panel */}
+      <div className="hidden flex-col justify-center bg-gradient-to-br from-forest-deep to-forest p-14 md:flex">
+        <div className="font-display text-3xl font-extrabold text-white">📚 HandOnMe</div>
+        <div className="mb-12 mt-1 text-[15px] text-white/70">Welcome back to Nepal&apos;s book exchange</div>
+        {highlights.map((h) => (
+          <div key={h.title} className="mb-5 flex gap-3.5">
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[10px] bg-white/15 text-lg">
+              {h.icon}
+            </div>
+            <div>
+              <div className="mb-0.5 font-semibold text-white">{h.title}</div>
+              <div className="text-[13px] text-white/60">{h.desc}</div>
+            </div>
+          </div>
+        ))}
+      </div>
 
-        <form onSubmit={handleSubmit(onSubmit)} className="mt-6 space-y-4">
-          <Input
-            label="Email"
-            type="email"
-            placeholder="you@example.com"
-            error={errors.email?.message}
-            {...register("email")}
-          />
-          <Input
-            label="Password"
-            type="password"
-            placeholder="••••••••"
-            error={errors.password?.message}
-            {...register("password")}
-          />
-          <Button type="submit" className="w-full" isLoading={isSubmitting}>
-            Log in
-          </Button>
-        </form>
+      {/* Right form */}
+      <div className="flex flex-col justify-center bg-cream p-8 md:p-14">
+        <div className="mx-auto w-full max-w-[400px]">
+          <div className="font-display text-[28px] font-extrabold text-dark">Welcome Back</div>
+          <div className="mb-7 mt-1 text-sm text-muted">Log in to manage your listings and messages</div>
 
-        <p className="mt-5 text-center text-sm text-muted">
-          New here?{" "}
-          <Link href="/signup" className="font-semibold text-forest">
-            Create an account
-          </Link>
-        </p>
-      </CardBody>
-    </Card>
+          <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
+            <Input label="Email Address" type="email" placeholder="you@example.com" error={errors.email?.message} {...register("email")} />
+            <Input label="Password" type="password" placeholder="••••••••" error={errors.password?.message} {...register("password")} />
+            <Button type="submit" size="lg" className="w-full" isLoading={isSubmitting}>
+              Log In →
+            </Button>
+          </form>
+
+          <div className="mt-5 text-center text-sm text-muted">
+            New here?{" "}
+            <Link href="/signup" className="font-semibold text-forest">Create an account</Link>
+          </div>
+        </div>
+      </div>
+    </div>
   );
 }

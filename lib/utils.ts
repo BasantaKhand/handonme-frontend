@@ -51,3 +51,36 @@ export function getInitials(name?: string): string {
     .map((w) => w[0]?.toUpperCase())
     .join("");
 }
+
+/** Price label for cards/detail, handling swap-only and free listings. */
+export function priceLabel(price: number, exchangeType?: string): string {
+  if (exchangeType === "Free" || price === 0) return "Free";
+  if (exchangeType === "Swap") return "Swap Only";
+  return `Rs. ${price.toLocaleString()}`;
+}
+
+/** Pick a representative emoji for a book based on subject/title keywords. */
+export function subjectEmoji(subject?: string, title?: string): string {
+  const text = `${subject ?? ""} ${title ?? ""}`.toLowerCase();
+  const map: [RegExp, string][] = [
+    [/chem/, "🧪"],
+    [/physic/, "🔬"],
+    [/math|calcul|algebra/, "📐"],
+    [/comput|program|c\+\+|java|python|data structure|algorithm/, "💻"],
+    [/civil|construct/, "🏗️"],
+    [/mechan|machine/, "⚙️"],
+    [/business|commerce|account|econom|market/, "📊"],
+    [/electr|electron/, "🔌"],
+    [/bio|life scien/, "🧬"],
+    [/medic|nurs|anatom/, "🩺"],
+    [/law|legal/, "⚖️"],
+    [/history|geograph/, "🗺️"],
+    [/novel|fiction|story|literature/, "📕"],
+    [/english|language|grammar/, "🔤"],
+    [/art|design|draw/, "🎨"],
+  ];
+  for (const [re, emoji] of map) {
+    if (re.test(text)) return emoji;
+  }
+  return "📖";
+}

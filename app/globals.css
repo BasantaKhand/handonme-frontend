@@ -11,6 +11,8 @@
   --dark: #0c1a12;
   --mid: #3d5a47;
   --muted: #64748b;
+  --warn: #dc2626;
+  --gold: #f59e0b;
 
   --background: var(--cream);
   --foreground: var(--dark);
@@ -27,12 +29,23 @@
   --color-dark: var(--dark);
   --color-mid: var(--mid);
   --color-muted: var(--muted);
+  --color-warn: var(--warn);
+  --color-gold: var(--gold);
 
   --color-background: var(--background);
   --color-foreground: var(--foreground);
+
+  /* Body uses the current system sans; headings use a system serif to echo
+     the prototype's editorial (Fraunces) look — no web fonts are downloaded. */
   --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto,
     Helvetica, Arial, sans-serif;
-  --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  --font-display: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia,
+    ui-serif, serif;
+
+  --shadow-card: 0 4px 24px rgba(27, 107, 58, 0.12);
+  --shadow-card-lg: 0 12px 48px rgba(27, 107, 58, 0.18);
+
+  --radius-brand: 14px;
 }
 
 * {
@@ -42,5 +55,42 @@
 body {
   background: var(--background);
   color: var(--foreground);
-  font-family: var(--font-sans), system-ui, -apple-system, Arial, sans-serif;
+  font-family: var(--font-sans);
+}
+
+/* Editorial display font for headings/logo. */
+.font-display {
+  font-family: var(--font-display);
+}
+
+/* Thin, subtle scrollbars for chat/list panels. */
+.scroll-slim::-webkit-scrollbar {
+  width: 8px;
+}
+.scroll-slim::-webkit-scrollbar-thumb {
+  background: var(--mint-dark);
+  border-radius: 4px;
+}
+
+@keyframes fadeUp {
+  from {
+    opacity: 0;
+    transform: translateY(18px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+.fade-up {
+  animation: fadeUp 0.5s ease both;
+}
+.delay-1 {
+  animation-delay: 0.1s;
+}
+.delay-2 {
+  animation-delay: 0.2s;
+}
+.delay-3 {
+  animation-delay: 0.3s;
 }
