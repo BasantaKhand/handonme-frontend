@@ -1,11 +1,12 @@
 "use client";
 
-import { useState } from "react";
-import { useRouter } from "next/navigation";
+import { Suspense, useEffect, useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import toast from "react-hot-toast";
-import api, { getToken } from "@/lib/api";
+import { getToken } from "@/lib/api";
+import { createBook, updateBook, getBookById } from "@/lib/bookApi";
 import { bookSchema, type BookInput } from "@/lib/validations";
 import Input from "@/components/ui/Input";
 import Button from "@/components/ui/Button";
@@ -35,8 +36,10 @@ const tips = [
   { icon: "🔄", title: "Enable Swap", desc: "Listings that allow swaps receive 40% more inquiries." },
 ];
 
-export default function ListBookPage() {
+function ListBookForm() {
   const router = useRouter();
+  const searchParams = useSearchParams();
+  const editId = searchParams.get("edit");
   const [photos, setPhotos] = useState<File[]>([]);
 
   const {
@@ -44,6 +47,7 @@ export default function ListBookPage() {
     handleSubmit,
     setValue,
     watch,
+    reset,
     formState: { errors, isSubmitting },
   } = useForm<BookInput>({
     resolver: zodResolver(bookSchema),
@@ -52,6 +56,39 @@ export default function ListBookPage() {
 
   const condition = watch("condition");
   const exchangeType = watch("exchangeType");
+
+  // Require auth up front (also guards direct visits to /list?edit=...).
+  useEffect(() => {
+    if (!getToken()) {
+      toast.error("Please log in to list a book.");
+      router.push("/login");
+    }
+  }, [router]);
+
+  // In edit mode, load the existing listing and prefill the form.
+  useEffect(() => {
+    if (!editId) return;
+    (async () => {
+      try {
+        const book = await getBookById(editId);
+        reset({
+          title: book.title,
+          author: book.author,
+          edition: book.edition ?? "",
+          subject: book.subject ?? "",
+          description: book.description ?? "",
+          condition: book.condition,
+          exchangeType: book.exchangeType,
+          price: book.price ?? 0,
+          location: book.location ?? "",
+        });
+      } catch (error) {
+        toast.error(
+          error instanceof Error ? error.message : "Could not load the listing"
+        );
+      }
+    })();
+  }, [editId, reset]);
 
   const onSubmit = async (values: BookInput) => {
     if (!getToken()) {
@@ -65,21 +102,29 @@ export default function ListBookPage() {
         formData.append(key, String(val ?? ""))
       );
       photos.forEach((file) => formData.append("photos", file));
-      await api.post("/books", formData, {
-        headers: { "Content-Type": "multipart/form-data" },
-      });
-      toast.success("Your book is now listed!");
+
+      if (editId) {
+        await updateBook(editId, formData);
+        toast.success("Listing updated!");
+      } else {
+        await createBook(formData);
+        toast.success("Your book is now listed!");
+      }
       router.push("/dashboard");
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Could not list the book");
+      toast.error(error instanceof Error ? error.message : "Could not save the book");
     }
   };
 
   return (
     <div className="mx-auto max-w-[1100px] px-5 py-10 md:px-12">
-      <h1 className="font-display text-3xl font-extrabold text-dark">List a Book</h1>
+      <h1 className="font-display text-3xl font-extrabold text-dark">
+        {editId ? "Edit Listing" : "List a Book"}
+      </h1>
       <p className="mb-7 mt-1 text-sm text-muted">
-        Complete all steps to publish your listing
+        {editId
+          ? "Update your listing details below"
+          : "Complete all steps to publish your listing"}
       </p>
 
       {/* Progress steps */}
@@ -241,7 +286,7 @@ export default function ListBookPage() {
               ← Back
             </Button>
             <Button type="submit" className="flex-[2]" isLoading={isSubmitting}>
-              Publish Listing 🚀
+              {editId ? "Save Changes 💾" : "Publish Listing 🚀"}
             </Button>
           </div>
         </div>
@@ -273,5 +318,15 @@ export default function ListBookPage() {
         </aside>
       </form>
     </div>
+  );
+}
+
+export default function ListBookPage() {
+  return (
+    <Suspense
+      fallback={<div className="p-10 text-center text-muted">Loading…</div>}
+    >
+      <ListBookForm />
+    </Suspense>
   );
 }
