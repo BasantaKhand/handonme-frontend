@@ -2,7 +2,7 @@
 
 import { Suspense, useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "next/navigation";
-import api from "@/lib/api";
+import { getBooks } from "@/lib/bookApi";
 import BookGrid from "@/components/books/BookGrid";
 import { cn } from "@/lib/utils";
 import type { Book, BookCondition, ExchangeType } from "@/types";
@@ -25,22 +25,25 @@ function SearchContent() {
   const [category, setCategory] = useState("All Books");
   const [sort, setSort] = useState("newest");
 
-  // Text search runs server-side (?search=); sidebar filters refine client-side.
+  // Text search + price bounds run server-side. The multi-select condition and
+  // exchange-type filters refine client-side (the API takes single values).
   useEffect(() => {
     setLoading(true);
     (async () => {
       try {
-        const { data } = await api.get<{ data: Book[] }>("/books", {
-          params: term.trim() ? { search: term.trim() } : {},
+        const { books } = await getBooks({
+          search: term.trim(),
+          minPrice: minPrice,
+          maxPrice: maxPrice,
         });
-        setAllBooks(data.data ?? []);
+        setAllBooks(books);
       } catch {
         setAllBooks([]);
       } finally {
         setLoading(false);
       }
     })();
-  }, [term]);
+  }, [term, minPrice, maxPrice]);
 
   const submitSearch = () => setTerm(query);
 
