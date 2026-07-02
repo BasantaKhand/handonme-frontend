@@ -1,9 +1,11 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import toast from "react-hot-toast";
 import api, { getToken } from "@/lib/api";
+import { getBooks, deleteBook } from "@/lib/bookApi";
 import { useAuthStore } from "@/store/useAuthStore";
 import Badge from "@/components/ui/Badge";
 import { getInitials, priceLabel, timeAgo } from "@/lib/utils";
@@ -44,22 +46,44 @@ export default function DashboardPage() {
   }, []);
 
   const currentId = user?._id || user?.id;
+  const [deletingId, setDeletingId] = useState<string | null>(null);
+
+  // Load the current user's listings (reused after a delete to refresh).
+  const loadBooks = useCallback(async () => {
+    if (!currentId) return;
+    const { books } = await getBooks({ seller: currentId });
+    setBooks(books);
+  }, [currentId]);
 
   useEffect(() => {
     if (!currentId) return;
     (async () => {
       try {
-        const [booksRes, chatsRes] = await Promise.allSettled([
-          api.get<{ data: Book[] }>("/books", { params: { seller: currentId } }),
+        const [, chatsRes] = await Promise.allSettled([
+          loadBooks(),
           api.get<{ data: Chat[] }>("/chats"),
         ]);
-        if (booksRes.status === "fulfilled") setBooks(booksRes.value.data.data ?? []);
         if (chatsRes.status === "fulfilled") setChats(chatsRes.value.data.data ?? []);
       } finally {
         setLoading(false);
       }
     })();
-  }, [currentId]);
+  }, [currentId, loadBooks]);
+
+  // Delete a listing after confirmation, then refresh the table.
+  const handleDelete = async (book: Book) => {
+    if (!window.confirm(`Delete "${book.title}"? This cannot be undone.`)) return;
+    setDeletingId(book._id);
+    try {
+      await deleteBook(book._id);
+      toast.success("Listing deleted");
+      await loadBooks();
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Could not delete listing");
+    } finally {
+      setDeletingId(null);
+    }
+  };
 
   const stats = useMemo(
     () => [
@@ -201,12 +225,28 @@ export default function DashboardPage() {
                       </td>
                       <td className="border-b border-mint-dark px-4 py-3.5 text-sm text-mid">{b.views ?? 0}</td>
                       <td className="border-b border-mint-dark px-4 py-3.5">
-                        <Link
-                          href={`/book/${b._id}`}
-                          className="rounded-full border-2 border-forest px-3.5 py-1.5 text-xs font-semibold text-forest hover:bg-mint"
-                        >
-                          View
-                        </Link>
+                        <div className="flex flex-wrap gap-2">
+                          <Link
+                            href={`/book/${b._id}`}
+                            className="rounded-full border-2 border-forest px-3.5 py-1.5 text-xs font-semibold text-forest hover:bg-mint"
+                          >
+                            View
+                          </Link>
+                          <Link
+                            href={`/list?edit=${b._id}`}
+                            className="rounded-full border-2 border-mint-dark px-3.5 py-1.5 text-xs font-semibold text-mid hover:border-forest hover:text-forest"
+                          >
+                            Edit
+                          </Link>
+                          <button
+                            type="button"
+                            onClick={() => handleDelete(b)}
+                            disabled={deletingId === b._id}
+                            className="rounded-full border-2 border-red-200 px-3.5 py-1.5 text-xs font-semibold text-red-500 hover:bg-red-50 disabled:opacity-50"
+                          >
+                            {deletingId === b._id ? "Deleting…" : "Delete"}
+                          </button>
+                        </div>
                       </td>
                     </tr>
                   ))}
