@@ -2,8 +2,10 @@
 
 import { use, useEffect, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { getToken } from "@/lib/api";
+import { getBookById } from "@/lib/bookApi";
 import toast from "react-hot-toast";
-import api from "@/lib/api";
 import Badge from "@/components/ui/Badge";
 import Button from "@/components/ui/Button";
 import {
@@ -22,14 +24,15 @@ export default function BookDetailPage({
   params: Promise<{ id: string }>;
 }) {
   const { id } = use(params);
+  const router = useRouter();
   const [book, setBook] = useState<Book | null>(null);
   const [loading, setLoading] = useState(true);
 
+  // Fetching the book also increments its view count on the backend.
   useEffect(() => {
     (async () => {
       try {
-        const { data } = await api.get<{ data: Book }>(`/books/${id}`);
-        setBook(data.data);
+        setBook(await getBookById(id));
       } catch {
         setBook(null);
       } finally {
@@ -61,13 +64,20 @@ export default function BookDetailPage({
   const cover = book.photos?.[0] ? resolveImageUrl(book.photos[0]) : "";
   const emoji = subjectEmoji(book.subject, book.title);
 
-  const startChat = async () => {
-    try {
-      await api.post("/chats", { book: book._id, recipient: seller?._id });
-      toast.success("Chat started — check your Messages.");
-    } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Could not start chat");
+  // Open a conversation with the seller. `intent=swap` lets the chat page
+  // prefill a swap proposal. Requires being logged in.
+  const contactSeller = (intent?: "swap") => {
+    if (!getToken()) {
+      toast.error("Please log in to message the seller.");
+      router.push("/login");
+      return;
     }
+    const query = new URLSearchParams({
+      bookId: book._id,
+      ...(seller?._id ? { sellerId: seller._id } : {}),
+      ...(intent ? { intent } : {}),
+    });
+    router.push(`/chat?${query.toString()}`);
   };
 
   return (
@@ -174,11 +184,15 @@ export default function BookDetailPage({
 
           <div className="mt-4 flex gap-2.5">
             {book.exchangeType !== "Cash" && (
-              <Button variant="outline" className="flex-1" onClick={startChat}>
+              <Button
+                variant="outline"
+                className="flex-1"
+                onClick={() => contactSeller("swap")}
+              >
                 🔄 Propose Swap
               </Button>
             )}
-            <Button className="flex-1" onClick={startChat}>
+            <Button className="flex-1" onClick={() => contactSeller()}>
               💬 Message Seller
             </Button>
           </div>
