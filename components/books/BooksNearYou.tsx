@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import api from "@/lib/api";
+import { getBooks } from "@/lib/bookApi";
 import BookGrid from "@/components/books/BookGrid";
 import type { Book } from "@/types";
 
@@ -13,10 +13,9 @@ export default function BooksNearYou({ limit = 4 }: { limit?: number }) {
   useEffect(() => {
     (async () => {
       try {
-        const { data } = await api.get<{ data: Book[] }>("/books", {
-          params: { status: "Available" },
-        });
-        setBooks((data.data ?? []).slice(0, limit));
+        // "Books Near You" shows the latest available listings.
+        const { books } = await getBooks({ status: "Available" });
+        setBooks(books.slice(0, limit));
       } catch {
         setBooks([]);
       } finally {
