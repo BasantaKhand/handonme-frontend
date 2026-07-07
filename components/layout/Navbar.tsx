@@ -7,6 +7,8 @@ import { useEffect, useRef, useState } from "react";
 import toast from "react-hot-toast";
 import { cn, getInitials } from "@/lib/utils";
 import { useAuthStore } from "@/store/useAuthStore";
+import { useChatStore } from "@/store/useChatStore";
+import { joinChat } from "@/lib/socket";
 
 const navLinks = [
   { href: "/", label: "Home" },
@@ -21,6 +23,7 @@ export default function Navbar() {
   const router = useRouter();
   const { user, isAuthenticated, initialized, loadUser, logout } =
     useAuthStore();
+  const { unreadCount, chats, fetchChats, connectSocket } = useChatStore();
 
   const [open, setOpen] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
@@ -30,6 +33,21 @@ export default function Navbar() {
     if (!initialized) loadUser();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  // On login: open the shared socket and load chats so the unread badge and
+  // realtime notifications work app-wide.
+  useEffect(() => {
+    if (!isAuthenticated) return;
+    connectSocket();
+    fetchChats();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isAuthenticated]);
+
+  // Join every chat room so incoming messages bump the unread badge anywhere.
+  useEffect(() => {
+    if (!isAuthenticated) return;
+    chats.forEach((c) => joinChat(c._id));
+  }, [isAuthenticated, chats]);
 
   useEffect(() => {
     const onClick = (e: MouseEvent) => {
@@ -68,18 +86,25 @@ export default function Navbar() {
         <ul className="hidden items-center gap-8 md:flex">
           {navLinks.map((link) => {
             const active = isActive(link.href);
+            const showBadge =
+              link.href === "/chat" && isAuthenticated && unreadCount > 0;
             return (
               <li key={link.href}>
                 <Link
                   href={link.href}
                   className={cn(
-                    "border-b-2 py-2 text-sm font-medium transition-colors",
+                    "relative border-b-2 py-2 text-sm font-medium transition-colors",
                     active
                       ? "border-forest text-forest"
                       : "border-transparent text-mid hover:text-forest"
                   )}
                 >
                   {link.label}
+                  {showBadge && (
+                    <span className="absolute -right-4 -top-1 flex h-5 min-w-[20px] items-center justify-center rounded-full bg-forest px-1.5 text-[10px] font-bold text-white">
+                      {unreadCount > 9 ? "9+" : unreadCount}
+                    </span>
+                  )}
                 </Link>
               </li>
             );
@@ -184,13 +209,18 @@ export default function Navbar() {
               href={link.href}
               onClick={() => setOpen(false)}
               className={cn(
-                "block rounded-lg px-3 py-2 text-sm font-medium",
+                "flex items-center justify-between rounded-lg px-3 py-2 text-sm font-medium",
                 isActive(link.href)
                   ? "bg-mint text-forest"
                   : "text-mid hover:bg-mint"
               )}
             >
-              {link.label}
+              <span>{link.label}</span>
+              {link.href === "/chat" && isAuthenticated && unreadCount > 0 && (
+                <span className="flex h-5 min-w-[20px] items-center justify-center rounded-full bg-forest px-1.5 text-[10px] font-bold text-white">
+                  {unreadCount > 9 ? "9+" : unreadCount}
+                </span>
+              )}
             </Link>
           ))}
           {isAuthenticated && user ? (
