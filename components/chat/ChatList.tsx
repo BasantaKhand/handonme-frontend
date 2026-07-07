@@ -4,6 +4,15 @@ import { cn, getInitials, timeAgo } from "@/lib/utils";
 import { useAuthStore } from "@/store/useAuthStore";
 import type { Chat, Message, User } from "@/types";
 
+// lastMessage is a preview string on new data, or a populated Message on old.
+function previewText(chat: Chat): string {
+  if (typeof chat.lastMessage === "string") return chat.lastMessage;
+  if (chat.lastMessage && typeof chat.lastMessage === "object") {
+    return (chat.lastMessage as Message).content;
+  }
+  return "";
+}
+
 interface ChatListProps {
   chats: Chat[];
   activeChatId: string | null;
@@ -37,10 +46,7 @@ export default function ChatList({
     <ul className="divide-y divide-mint-dark">
       {chats.map((chat) => {
         const partner = otherParticipant(chat, currentId);
-        const last =
-          typeof chat.lastMessage === "object"
-            ? (chat.lastMessage as Message)
-            : undefined;
+        const preview = previewText(chat);
         const active = chat._id === activeChatId;
 
         return (
@@ -61,11 +67,11 @@ export default function ChatList({
                     {partner?.name || "Unknown"}
                   </span>
                   <span className="ml-2 shrink-0 text-[11px] text-muted">
-                    {timeAgo(last?.createdAt || chat.updatedAt)}
+                    {timeAgo(chat.lastMessageAt || chat.updatedAt)}
                   </span>
                 </span>
                 <span className="block truncate text-xs text-muted">
-                  {last?.content || "Start the conversation"}
+                  {preview || "Start the conversation"}
                 </span>
               </span>
             </button>
