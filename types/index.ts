@@ -42,21 +42,31 @@ export interface Book {
   updatedAt?: string;
 }
 
+export type MessageType = "text" | "offer" | "meetup_proposal" | "system";
+
 export interface Message {
   _id: string;
   chat: string;
   sender: User | string;
   content: string;
+  messageType?: MessageType;
+  offer?: { amount?: number };
+  meetup?: { date?: string; time?: string; location?: string };
   read: boolean;
   createdAt?: string;
   updatedAt?: string;
 }
 
+export type ChatStatus = "active" | "completed" | "cancelled";
+
 export interface Chat {
   _id: string;
   participants: User[];
   book?: Book | string;
-  lastMessage?: Message | string;
+  // Backend stores a preview string; older data may still be a Message ref.
+  lastMessage?: string | Message;
+  lastMessageAt?: string;
+  status?: ChatStatus;
   createdAt?: string;
   updatedAt?: string;
 }
