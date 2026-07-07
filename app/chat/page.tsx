@@ -1,134 +1,141 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
-import { useRouter } from "next/navigation";
-import { io, type Socket } from "socket.io-client";
-import { Send } from "lucide-react";
+import { Suspense, useEffect, useRef, useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
+import toast from "react-hot-toast";
 import { getToken } from "@/lib/api";
+import { leaveChat } from "@/lib/socket";
 import { useAuthStore } from "@/store/useAuthStore";
 import { useChatStore } from "@/store/useChatStore";
 import ChatList from "@/components/chat/ChatList";
-import ChatBubble from "@/components/chat/ChatBubble";
-import type { Message, User } from "@/types";
+import ChatWindow from "@/components/chat/ChatWindow";
+import ChatInput from "@/components/chat/ChatInput";
+import ChatPanel from "@/components/chat/ChatPanel";
+import { getInitials } from "@/lib/utils";
+import type { User } from "@/types";
 
-const SOCKET_URL =
-  process.env.NEXT_PUBLIC_SOCKET_URL || "http://localhost:5000";
-
-export default function ChatPage() {
+function ChatContent() {
   const router = useRouter();
+  const params = useSearchParams();
   const { user, initialized, loadUser } = useAuthStore();
   const {
     chats,
+    activeChat,
     activeChatId,
     messages,
+    typingUser,
     fetchChats,
-    selectChat,
+    openChat,
+    startChat,
     sendMessage,
-    addMessage,
+    connectSocket,
+    clearUnread,
   } = useChatStore();
 
-  const [draft, setDraft] = useState("");
-  const socketRef = useRef<Socket | null>(null);
-  const bottomRef = useRef<HTMLDivElement | null>(null);
+  const [completedIds, setCompletedIds] = useState<Set<string>>(new Set());
+  const activeRef = useRef<string | null>(null);
+  activeRef.current = activeChatId;
 
   const currentId = user?._id || user?.id;
 
-  // Auth guard + initial data.
+  // Auth guard, socket connection, and initial data — once on mount.
   useEffect(() => {
     if (!getToken()) {
       router.replace("/login");
       return;
     }
     if (!initialized) loadUser();
+    connectSocket();
     fetchChats();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
-  // Connect the socket once.
-  useEffect(() => {
-    const socket = io(SOCKET_URL, { transports: ["websocket"] });
-    socketRef.current = socket;
-    socket.on("newMessage", (message: Message) => addMessage(message));
+    clearUnread();
+    // Leave the active room on unmount (socket stays alive for global unread).
     return () => {
-      socket.disconnect();
+      if (activeRef.current) leaveChat(activeRef.current);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // Join the active chat room.
+  // Handle deep links: ?chat=<id> or ?bookId=&sellerId=(&intent=swap).
   useEffect(() => {
-    if (activeChatId && socketRef.current) {
-      socketRef.current.emit("joinChat", activeChatId);
-    }
-  }, [activeChatId]);
+    const chatParam = params.get("chat");
+    const bookId = params.get("bookId");
+    const sellerId = params.get("sellerId");
+    const intent = params.get("intent");
+    if (!chatParam && !(bookId && sellerId)) return;
 
-  // Auto-scroll to the newest message.
-  useEffect(() => {
-    bottomRef.current?.scrollIntoView({ behavior: "smooth" });
-  }, [messages]);
+    (async () => {
+      let id = chatParam;
+      if (!id && bookId && sellerId) {
+        const chat = await startChat(bookId, sellerId);
+        id = chat?._id ?? null;
+      }
+      if (id) {
+        await openChat(id);
+        if (intent === "swap") {
+          await sendMessage(id, "Hi! I'd like to propose a swap for this book. 🔄");
+        }
+      }
+      // Clean the URL so a refresh doesn't re-trigger this.
+      router.replace("/chat");
+    })();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
-  const handleSend = async () => {
-    const content = draft.trim();
-    if (!content || !activeChatId) return;
-    setDraft("");
-    const message = await sendMessage(activeChatId, content);
-    if (message && socketRef.current) {
-      socketRef.current.emit("sendMessage", { chatId: activeChatId, message });
-    }
+  const partner =
+    activeChat?.participants?.find(
+      (p: User) => (p._id ?? "") !== currentId
+    ) || activeChat?.participants?.[0];
+
+  const handleComplete = () => {
+    if (!activeChatId) return;
+    setCompletedIds((prev) => new Set(prev).add(activeChatId));
+    toast.success("Exchange marked as complete 🎉");
   };
 
+  const panelChat =
+    activeChat && completedIds.has(activeChat._id)
+      ? { ...activeChat, status: "completed" as const }
+      : activeChat;
+
   return (
-    <div className="mx-auto max-w-6xl px-4 py-8">
+    <div className="mx-auto max-w-[1400px] px-4 py-8">
       <h1 className="mb-4 text-2xl font-bold text-dark">Messages</h1>
 
-      <div className="grid h-[70vh] grid-cols-1 overflow-hidden rounded-2xl border border-mint-dark bg-white md:grid-cols-[320px_1fr]">
+      <div className="grid h-[72vh] grid-cols-1 overflow-hidden rounded-2xl border border-mint-dark bg-white md:grid-cols-[320px_1fr] lg:grid-cols-[320px_1fr_300px]">
         {/* Conversation list */}
         <aside className="hidden border-r border-mint-dark md:block md:overflow-y-auto">
-          <ChatList
-            chats={chats}
-            activeChatId={activeChatId}
-            onSelect={selectChat}
-          />
+          <ChatList chats={chats} activeChatId={activeChatId} onSelect={openChat} />
         </aside>
 
         {/* Active conversation */}
-        <section className="flex flex-col">
+        <section className="flex min-w-0 flex-col">
           {activeChatId ? (
             <>
-              <div className="flex-1 space-y-3 overflow-y-auto p-4">
-                {messages.map((m) => {
-                  const senderId =
-                    typeof m.sender === "object"
-                      ? (m.sender as User)._id
-                      : m.sender;
-                  return (
-                    <ChatBubble
-                      key={m._id}
-                      content={m.content}
-                      own={senderId === currentId}
-                      createdAt={m.createdAt}
-                    />
-                  );
-                })}
-                <div ref={bottomRef} />
-              </div>
+              <header className="flex items-center gap-3 border-b border-mint-dark px-4 py-3">
+                <span className="flex h-9 w-9 items-center justify-center rounded-full bg-forest-light text-xs font-semibold text-white">
+                  {getInitials(partner?.name)}
+                </span>
+                <div className="min-w-0">
+                  <div className="truncate text-sm font-semibold text-dark">
+                    {partner?.name || "Conversation"}
+                  </div>
+                  {typingUser ? (
+                    <div className="text-[11px] italic text-forest">typing…</div>
+                  ) : (
+                    partner?.isVerified && (
+                      <div className="text-[11px] text-muted">✓ Verified</div>
+                    )
+                  )}
+                </div>
+              </header>
 
-              <div className="flex items-center gap-2 border-t border-mint-dark p-3">
-                <input
-                  value={draft}
-                  onChange={(e) => setDraft(e.target.value)}
-                  onKeyDown={(e) => e.key === "Enter" && handleSend()}
-                  placeholder="Type a message…"
-                  className="flex-1 rounded-full border border-mint-dark bg-cream px-4 py-2.5 text-sm text-dark placeholder:text-muted focus:outline-none focus:ring-2 focus:ring-forest/40"
-                />
-                <button
-                  onClick={handleSend}
-                  aria-label="Send message"
-                  className="flex h-10 w-10 items-center justify-center rounded-full bg-forest text-white hover:bg-forest-deep"
-                >
-                  <Send size={18} />
-                </button>
-              </div>
+              <ChatWindow
+                messages={messages}
+                currentUserId={currentId}
+                typingUser={typingUser}
+              />
+
+              <ChatInput chatId={activeChatId} userName={user?.name || "Someone"} />
             </>
           ) : (
             <div className="flex flex-1 items-center justify-center text-sm text-muted">
@@ -136,7 +143,20 @@ export default function ChatPage() {
             </div>
           )}
         </section>
+
+        {/* Book / meetup panel */}
+        <ChatPanel chat={panelChat} messages={messages} onComplete={handleComplete} />
       </div>
     </div>
+  );
+}
+
+export default function ChatPage() {
+  return (
+    <Suspense
+      fallback={<div className="p-10 text-center text-muted">Loading…</div>}
+    >
+      <ChatContent />
+    </Suspense>
   );
 }
