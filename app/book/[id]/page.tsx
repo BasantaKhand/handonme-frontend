@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { getToken } from "@/lib/api";
 import { getBookById } from "@/lib/bookApi";
+import { createChat } from "@/lib/chatApi";
 import toast from "react-hot-toast";
 import Badge from "@/components/ui/Badge";
 import Button from "@/components/ui/Button";
@@ -64,20 +65,30 @@ export default function BookDetailPage({
   const cover = book.photos?.[0] ? resolveImageUrl(book.photos[0]) : "";
   const emoji = subjectEmoji(book.subject, book.title);
 
-  // Open a conversation with the seller. `intent=swap` lets the chat page
-  // prefill a swap proposal. Requires being logged in.
-  const contactSeller = (intent?: "swap") => {
+  // Create (or reuse) a chat with the seller, then open it. `intent=swap`
+  // lets the chat page post a swap proposal. Requires being logged in.
+  const contactSeller = async (intent?: "swap") => {
     if (!getToken()) {
       toast.error("Please log in to message the seller.");
       router.push("/login");
       return;
     }
-    const query = new URLSearchParams({
-      bookId: book._id,
-      ...(seller?._id ? { sellerId: seller._id } : {}),
-      ...(intent ? { intent } : {}),
-    });
-    router.push(`/chat?${query.toString()}`);
+    if (!seller?._id) {
+      toast.error("Seller information is unavailable.");
+      return;
+    }
+    try {
+      const chat = await createChat(book._id, seller._id);
+      const query = new URLSearchParams({
+        chat: chat._id,
+        ...(intent ? { intent } : {}),
+      });
+      router.push(`/chat?${query.toString()}`);
+    } catch (error) {
+      toast.error(
+        error instanceof Error ? error.message : "Could not start the chat"
+      );
+    }
   };
 
   return (
