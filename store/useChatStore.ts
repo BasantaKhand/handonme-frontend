@@ -1,54 +1,128 @@
 import { create } from "zustand";
-import api from "@/lib/api";
-import type { Chat, Message } from "@/types";
+import type { Socket } from "socket.io-client";
+import {
+  connect as connectSocketIO,
+  disconnect as disconnectSocketIO,
+  joinChat as joinRoom,
+  leaveChat as leaveRoom,
+} from "@/lib/socket";
+import {
+  getMyChats,
+  getChatById,
+  createChat,
+  getMessages,
+  sendMessage as apiSendMessage,
+  type OfferPayload,
+  type MeetupPayload,
+} from "@/lib/chatApi";
+import type { Chat, Message, MessageType } from "@/types";
 
 interface ChatState {
   chats: Chat[];
+  activeChat: Chat | null;
   activeChatId: string | null;
   messages: Message[];
-  loading: boolean;
+  isLoading: boolean;
+  socket: Socket | null;
+  typingUser: string | null;
+  unreadCount: number;
+  listenersBound: boolean;
+
   fetchChats: () => Promise<void>;
-  selectChat: (chatId: string) => Promise<void>;
-  sendMessage: (chatId: string, content: string) => Promise<Message | null>;
+  fetchChat: (chatId: string) => Promise<void>;
+  fetchMessages: (chatId: string) => Promise<void>;
+  openChat: (chatId: string) => Promise<void>;
+  startChat: (bookId: string, sellerId: string) => Promise<Chat | null>;
+  sendMessage: (
+    chatId: string,
+    content: string,
+    messageType?: MessageType,
+    offer?: OfferPayload,
+    meetup?: MeetupPayload
+  ) => Promise<Message | null>;
   addMessage: (message: Message) => void;
+  connectSocket: () => void;
+  disconnectSocket: () => void;
+  clearUnread: () => void;
 }
+
+// The chat id a message belongs to (handles populated or raw refs).
+const messageChatId = (message: Message): string =>
+  typeof message.chat === "string"
+    ? message.chat
+    : (message.chat as { _id?: string })?._id ?? "";
 
 export const useChatStore = create<ChatState>((set, get) => ({
   chats: [],
+  activeChat: null,
   activeChatId: null,
   messages: [],
-  loading: false,
+  isLoading: false,
+  socket: null,
+  typingUser: null,
+  unreadCount: 0,
+  listenersBound: false,
 
   fetchChats: async () => {
-    set({ loading: true });
+    set({ isLoading: true });
     try {
-      const { data } = await api.get<{ data: Chat[] }>("/chats");
-      set({ chats: data.data ?? [], loading: false });
+      const chats = await getMyChats();
+      set({ chats, isLoading: false });
     } catch {
-      set({ loading: false });
+      set({ isLoading: false });
     }
   },
 
-  selectChat: async (chatId) => {
-    set({ activeChatId: chatId, loading: true });
+  fetchChat: async (chatId) => {
     try {
-      const { data } = await api.get<{ data: Message[] }>(
-        `/chats/${chatId}/messages`
-      );
-      set({ messages: data.data ?? [], loading: false });
+      const chat = await getChatById(chatId);
+      set({ activeChat: chat, activeChatId: chatId });
     } catch {
-      set({ messages: [], loading: false });
+      set({ activeChat: null });
     }
   },
 
-  sendMessage: async (chatId, content) => {
+  fetchMessages: async (chatId) => {
+    set({ isLoading: true });
     try {
-      const { data } = await api.post<{ data: Message }>(
-        `/chats/${chatId}/messages`,
-        { content }
+      const messages = await getMessages(chatId);
+      set({ messages, isLoading: false });
+    } catch {
+      set({ messages: [], isLoading: false });
+    }
+  },
+
+  // Select a conversation: load it, load messages, and join its socket room.
+  openChat: async (chatId) => {
+    const previous = get().activeChatId;
+    if (previous && previous !== chatId) leaveRoom(previous);
+    set({ activeChatId: chatId, typingUser: null });
+    joinRoom(chatId);
+    await Promise.all([get().fetchChat(chatId), get().fetchMessages(chatId)]);
+  },
+
+  startChat: async (bookId, sellerId) => {
+    try {
+      const chat = await createChat(bookId, sellerId);
+      // Ensure it appears in the sidebar without a full refetch.
+      const exists = get().chats.some((c) => c._id === chat._id);
+      if (!exists) set({ chats: [chat, ...get().chats] });
+      return chat;
+    } catch {
+      return null;
+    }
+  },
+
+  sendMessage: async (chatId, content, messageType = "text", offer, meetup) => {
+    try {
+      const message = await apiSendMessage(
+        chatId,
+        content,
+        messageType,
+        offer,
+        meetup
       );
-      const message = data.data;
-      set({ messages: [...get().messages, message] });
+      get().addMessage(message);
       return message;
     } catch {
       return null;
@@ -56,8 +130,37 @@ export const useChatStore = create<ChatState>((set, get) => ({
   },
 
   addMessage: (message) => {
-    // Avoid duplicates when the socket echoes our own message back.
-    if (get().messages.some((m) => m._id === message._id)) return;
-    set({ messages: [...get().messages, message] });
+    const { messages, activeChatId, unreadCount } = get();
+    const belongsToActive = messageChatId(message) === activeChatId;
+
+    // De-dupe (socket may echo a message we already appended optimistically).
+    if (belongsToActive) {
+      if (messages.some((m) => m._id === message._id)) return;
+      set({ messages: [...messages, message] });
+    } else {
+      // A message for a chat we're not viewing → bump the unread badge.
+      set({ unreadCount: unreadCount + 1 });
+    }
   },
+
+  connectSocket: () => {
+    const socket = connectSocketIO();
+    set({ socket });
+    if (get().listenersBound) return;
+
+    socket.on("newMessage", (message: Message) => get().addMessage(message));
+    socket.on("typing", ({ user }: { user: string }) =>
+      set({ typingUser: user })
+    );
+    socket.on("stopTyping", () => set({ typingUser: null }));
+
+    set({ listenersBound: true });
+  },
+
+  disconnectSocket: () => {
+    disconnectSocketIO();
+    set({ socket: null, listenersBound: false, typingUser: null });
+  },
+
+  clearUnread: () => set({ unreadCount: 0 }),
 }));
