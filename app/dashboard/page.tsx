@@ -6,15 +6,16 @@ import { useRouter } from "next/navigation";
 import toast from "react-hot-toast";
 import api, { getToken } from "@/lib/api";
 import { getBooks, deleteBook } from "@/lib/bookApi";
+import { getUserReviews } from "@/lib/reviewApi";
 import { useAuthStore } from "@/store/useAuthStore";
 import Badge from "@/components/ui/Badge";
-import { getInitials, priceLabel, timeAgo } from "@/lib/utils";
-import type { Book, Chat, Message } from "@/types";
+import { getInitials, priceLabel, timeAgo, formatDate } from "@/lib/utils";
+import type { Book, Chat, Review, User } from "@/types";
 
 const sidebarItems = [
   { icon: "📊", label: "Overview", href: "/dashboard", active: true },
   { icon: "📚", label: "My Listings", href: "/list" },
-  { icon: "🤝", label: "Exchange History", href: "/dashboard" },
+  { icon: "🤝", label: "Exchange History", href: "/dashboard#exchange-history" },
   { icon: "💬", label: "Messages", href: "/chat" },
   { icon: "❤️", label: "Wishlist", href: "/dashboard" },
   { icon: "✅", label: "Verification", href: "/dashboard" },
@@ -34,6 +35,7 @@ export default function DashboardPage() {
   const { user, getMe } = useAuthStore();
   const [books, setBooks] = useState<Book[]>([]);
   const [chats, setChats] = useState<Chat[]>([]);
+  const [reviews, setReviews] = useState<Review[]>([]);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
@@ -59,11 +61,13 @@ export default function DashboardPage() {
     if (!currentId) return;
     (async () => {
       try {
-        const [, chatsRes] = await Promise.allSettled([
+        const [, chatsRes, reviewsRes] = await Promise.allSettled([
           loadBooks(),
           api.get<{ data: Chat[] }>("/chats"),
+          getUserReviews(currentId),
         ]);
         if (chatsRes.status === "fulfilled") setChats(chatsRes.value.data.data ?? []);
+        if (reviewsRes.status === "fulfilled") setReviews(reviewsRes.value ?? []);
       } finally {
         setLoading(false);
       }
@@ -256,6 +260,53 @@ export default function DashboardPage() {
           )}
         </div>
 
+        {/* Exchange History (reviews received from completed exchanges) */}
+        <div id="exchange-history" className="mb-6 rounded-[14px] border border-mint-dark bg-white p-6 shadow-card">
+          <div className="font-display mb-4 text-lg font-bold text-dark">Exchange History</div>
+          {reviews.length === 0 ? (
+            <p className="py-4 text-center text-sm text-muted">
+              No completed exchanges yet. Your reviews will show up here.
+            </p>
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full border-collapse">
+                <thead>
+                  <tr>
+                    {["From", "Rating", "Comment", "Date"].map((h) => (
+                      <th key={h} className="border-b-2 border-mint-dark px-4 py-3 text-left text-xs font-bold uppercase tracking-wide text-muted">
+                        {h}
+                      </th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody>
+                  {reviews.map((r) => {
+                    const reviewer =
+                      typeof r.reviewer === "object" ? (r.reviewer as User) : null;
+                    return (
+                      <tr key={r._id}>
+                        <td className="border-b border-mint-dark px-4 py-3.5 text-sm font-semibold text-dark">
+                          {reviewer?.name ?? "User"}
+                        </td>
+                        <td className="border-b border-mint-dark px-4 py-3.5 text-sm text-gold">
+                          {"★".repeat(r.rating)}
+                          <span className="text-mint-dark">{"★".repeat(5 - r.rating)}</span>
+                        </td>
+                        <td className="border-b border-mint-dark px-4 py-3.5 text-sm text-muted">
+                          {r.comment || "—"}
+                        </td>
+                        <td className="border-b border-mint-dark px-4 py-3.5 text-xs text-muted">
+                          {formatDate(r.createdAt)}
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </div>
+
         {/* Recent Messages */}
         <div className="rounded-[14px] border border-mint-dark bg-white p-6 shadow-card">
           <div className="font-display mb-4 text-lg font-bold text-dark">Recent Messages</div>
@@ -264,7 +315,8 @@ export default function DashboardPage() {
           ) : (
             chats.slice(0, 3).map((chat) => {
               const other = chat.participants?.find((p) => (p._id ?? "") !== currentId) || chat.participants?.[0];
-              const last = typeof chat.lastMessage === "object" ? (chat.lastMessage as Message) : undefined;
+              const preview =
+                typeof chat.lastMessage === "string" ? chat.lastMessage : "";
               return (
                 <Link
                   key={chat._id}
@@ -277,10 +329,10 @@ export default function DashboardPage() {
                   <div className="flex-1">
                     <div className="text-sm font-semibold text-dark">{other?.name ?? "Unknown"}</div>
                     <div className="line-clamp-1 text-[13px] text-muted">
-                      {last?.content ?? "Start the conversation"}
+                      {preview || "Start the conversation"}
                     </div>
                   </div>
-                  <div className="text-xs text-muted">{timeAgo(last?.createdAt ?? chat.updatedAt)}</div>
+                  <div className="text-xs text-muted">{timeAgo(chat.lastMessageAt ?? chat.updatedAt)}</div>
                 </Link>
               );
             })
