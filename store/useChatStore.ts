@@ -15,7 +15,12 @@ import {
   type OfferPayload,
   type MeetupPayload,
 } from "@/lib/chatApi";
-import type { Chat, Message, MessageType } from "@/types";
+import {
+  proposeMeetup as apiProposeMeetup,
+  respondToMeetup as apiRespondMeetup,
+  markComplete as apiMarkComplete,
+} from "@/lib/meetupApi";
+import type { Chat, Message, MessageType, Meetup } from "@/types";
 
 interface ChatState {
   chats: Chat[];
@@ -27,12 +32,22 @@ interface ChatState {
   typingUser: string | null;
   unreadCount: number;
   listenersBound: boolean;
+  activeMeetup: Meetup | null;
 
   fetchChats: () => Promise<void>;
   fetchChat: (chatId: string) => Promise<void>;
   fetchMessages: (chatId: string) => Promise<void>;
   openChat: (chatId: string) => Promise<void>;
   startChat: (bookId: string, sellerId: string) => Promise<Chat | null>;
+  proposeMeetup: (
+    chatId: string,
+    date: string,
+    time: string,
+    location: string,
+    safeSpot: boolean
+  ) => Promise<Meetup | null>;
+  respondMeetup: (action: "confirm" | "cancel") => Promise<Meetup | null>;
+  markMeetupComplete: () => Promise<Meetup | null>;
   sendMessage: (
     chatId: string,
     content: string,
@@ -62,6 +77,7 @@ export const useChatStore = create<ChatState>((set, get) => ({
   typingUser: null,
   unreadCount: 0,
   listenersBound: false,
+  activeMeetup: null,
 
   fetchChats: async () => {
     set({ isLoading: true });
@@ -96,9 +112,47 @@ export const useChatStore = create<ChatState>((set, get) => ({
   openChat: async (chatId) => {
     const previous = get().activeChatId;
     if (previous && previous !== chatId) leaveRoom(previous);
-    set({ activeChatId: chatId, typingUser: null });
+    // Reset the tracked meetup — it's session-scoped (no fetch endpoint).
+    set({ activeChatId: chatId, typingUser: null, activeMeetup: null });
     joinRoom(chatId);
     await Promise.all([get().fetchChat(chatId), get().fetchMessages(chatId)]);
+  },
+
+  proposeMeetup: async (chatId, date, time, location, safeSpot) => {
+    try {
+      const meetup = await apiProposeMeetup(chatId, date, time, location, safeSpot);
+      set({ activeMeetup: meetup });
+      await get().fetchMessages(chatId); // surface the system message
+      return meetup;
+    } catch {
+      return null;
+    }
+  },
+
+  respondMeetup: async (action) => {
+    const meetup = get().activeMeetup;
+    if (!meetup) return null;
+    try {
+      const updated = await apiRespondMeetup(meetup._id, action);
+      set({ activeMeetup: updated });
+      if (get().activeChatId) await get().fetchMessages(get().activeChatId!);
+      return updated;
+    } catch {
+      return null;
+    }
+  },
+
+  markMeetupComplete: async () => {
+    const meetup = get().activeMeetup;
+    if (!meetup) return null;
+    try {
+      const updated = await apiMarkComplete(meetup._id);
+      set({ activeMeetup: updated });
+      if (get().activeChatId) await get().fetchMessages(get().activeChatId!);
+      return updated;
+    } catch {
+      return null;
+    }
   },
 
   startChat: async (bookId, sellerId) => {
