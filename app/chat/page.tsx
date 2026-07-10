@@ -11,8 +11,9 @@ import ChatList from "@/components/chat/ChatList";
 import ChatWindow from "@/components/chat/ChatWindow";
 import ChatInput from "@/components/chat/ChatInput";
 import ChatPanel from "@/components/chat/ChatPanel";
+import MeetupProposal from "@/components/chat/MeetupProposal";
 import { getInitials } from "@/lib/utils";
-import type { User } from "@/types";
+import type { Book, User } from "@/types";
 
 function ChatContent() {
   const router = useRouter();
@@ -22,17 +23,21 @@ function ChatContent() {
     chats,
     activeChat,
     activeChatId,
+    activeMeetup,
     messages,
     typingUser,
     fetchChats,
     openChat,
     startChat,
     sendMessage,
+    respondMeetup,
+    markMeetupComplete,
     connectSocket,
     clearUnread,
   } = useChatStore();
 
-  const [completedIds, setCompletedIds] = useState<Set<string>>(new Set());
+  const [modalOpen, setModalOpen] = useState(false);
+  const [busy, setBusy] = useState(false);
   const activeRef = useRef<string | null>(null);
   activeRef.current = activeChatId;
 
@@ -48,7 +53,6 @@ function ChatContent() {
     connectSocket();
     fetchChats();
     clearUnread();
-    // Leave the active room on unmount (socket stays alive for global unread).
     return () => {
       if (activeRef.current) leaveChat(activeRef.current);
     };
@@ -75,7 +79,6 @@ function ChatContent() {
           await sendMessage(id, "Hi! I'd like to propose a swap for this book. 🔄");
         }
       }
-      // Clean the URL so a refresh doesn't re-trigger this.
       router.replace("/chat");
     })();
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -86,16 +89,41 @@ function ChatContent() {
       (p: User) => (p._id ?? "") !== currentId
     ) || activeChat?.participants?.[0];
 
-  const handleComplete = () => {
-    if (!activeChatId) return;
-    setCompletedIds((prev) => new Set(prev).add(activeChatId));
-    toast.success("Exchange marked as complete 🎉");
+  const book =
+    activeChat && typeof activeChat.book === "object"
+      ? (activeChat.book as Book)
+      : null;
+
+  const handleRespond = async (action: "confirm" | "cancel") => {
+    setBusy(true);
+    const updated = await respondMeetup(action);
+    setBusy(false);
+    if (updated) toast.success(`Meetup ${updated.status}`);
+    else toast.error("Could not update the meetup.");
   };
 
-  const panelChat =
-    activeChat && completedIds.has(activeChat._id)
-      ? { ...activeChat, status: "completed" as const }
-      : activeChat;
+  // Mark complete; when both parties are done, go to the review screen.
+  const handleComplete = async () => {
+    setBusy(true);
+    const updated = await markMeetupComplete();
+    setBusy(false);
+    if (!updated) {
+      toast.error("Could not mark complete.");
+      return;
+    }
+    if (updated.status === "completed") {
+      const query = new URLSearchParams({
+        meetupId: updated._id,
+        user: partner?._id ?? "",
+        name: partner?.name ?? "",
+        book: book?.title ?? "",
+        price: String(book?.price ?? 0),
+      });
+      router.push(`/complete?${query.toString()}`);
+    } else {
+      toast.success("Marked complete — waiting for the other person.");
+    }
+  };
 
   return (
     <div className="mx-auto max-w-[1400px] px-4 py-8">
@@ -145,8 +173,26 @@ function ChatContent() {
         </section>
 
         {/* Book / meetup panel */}
-        <ChatPanel chat={panelChat} messages={messages} onComplete={handleComplete} />
+        <ChatPanel
+          chat={activeChat}
+          meetup={activeMeetup}
+          currentUserId={currentId}
+          onSchedule={() => setModalOpen(true)}
+          onConfirm={() => handleRespond("confirm")}
+          onDecline={() => handleRespond("cancel")}
+          onComplete={handleComplete}
+          busy={busy}
+        />
       </div>
+
+      {activeChatId && (
+        <MeetupProposal
+          open={modalOpen}
+          onClose={() => setModalOpen(false)}
+          chatId={activeChatId}
+          city={user?.location}
+        />
+      )}
     </div>
   );
 }
