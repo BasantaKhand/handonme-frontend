@@ -6,9 +6,11 @@ import { useRouter } from "next/navigation";
 import { getToken } from "@/lib/api";
 import { getBookById } from "@/lib/bookApi";
 import { createChat } from "@/lib/chatApi";
+import { getUserReviews } from "@/lib/reviewApi";
 import toast from "react-hot-toast";
 import Badge from "@/components/ui/Badge";
 import Button from "@/components/ui/Button";
+import Modal from "@/components/ui/Modal";
 import {
   formatDate,
   getInitials,
@@ -17,7 +19,7 @@ import {
   subjectEmoji,
   timeAgo,
 } from "@/lib/utils";
-import type { Book, User } from "@/types";
+import type { Book, Review, User } from "@/types";
 
 export default function BookDetailPage({
   params,
@@ -28,6 +30,8 @@ export default function BookDetailPage({
   const router = useRouter();
   const [book, setBook] = useState<Book | null>(null);
   const [loading, setLoading] = useState(true);
+  const [reviews, setReviews] = useState<Review[]>([]);
+  const [reviewsOpen, setReviewsOpen] = useState(false);
 
   // Fetching the book also increments its view count on the backend.
   useEffect(() => {
@@ -41,6 +45,15 @@ export default function BookDetailPage({
       }
     })();
   }, [id]);
+
+  // Load the seller's reviews once the book (and thus seller) is known.
+  useEffect(() => {
+    const s = book && typeof book.seller === "object" ? (book.seller as User) : null;
+    if (!s?._id) return;
+    getUserReviews(s._id)
+      .then(setReviews)
+      .catch(() => setReviews([]));
+  }, [book]);
 
   if (loading) {
     return (
@@ -190,6 +203,13 @@ export default function BookDetailPage({
               {seller.location && (
                 <div className="text-xs text-muted">📍 {seller.location}</div>
               )}
+              <button
+                type="button"
+                onClick={() => setReviewsOpen(true)}
+                className="mt-3 text-xs font-semibold text-forest hover:underline"
+              >
+                View Reviews ({reviews.length})
+              </button>
             </div>
           )}
 
@@ -221,6 +241,47 @@ export default function BookDetailPage({
           </div>
         </div>
       </div>
+
+      <Modal
+        open={reviewsOpen}
+        onClose={() => setReviewsOpen(false)}
+        title={`Reviews for ${seller?.name ?? "seller"}`}
+      >
+        {reviews.length === 0 ? (
+          <p className="text-sm text-muted">No reviews yet.</p>
+        ) : (
+          <div className="max-h-[60vh] space-y-4 overflow-y-auto">
+            {reviews.map((r) => {
+              const reviewer =
+                typeof r.reviewer === "object" ? (r.reviewer as User) : null;
+              return (
+                <div
+                  key={r._id}
+                  className="border-b border-mint-dark pb-3 last:border-0"
+                >
+                  <div className="flex items-center justify-between">
+                    <span className="text-sm font-semibold text-dark">
+                      {reviewer?.name ?? "User"}
+                    </span>
+                    <span className="text-xs text-gold">
+                      {"★".repeat(r.rating)}
+                      <span className="text-mint-dark">
+                        {"★".repeat(5 - r.rating)}
+                      </span>
+                    </span>
+                  </div>
+                  {r.comment && (
+                    <p className="mt-1 text-sm text-muted">{r.comment}</p>
+                  )}
+                  <p className="mt-1 text-[11px] text-muted">
+                    {formatDate(r.createdAt)}
+                  </p>
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </Modal>
     </>
   );
 }
