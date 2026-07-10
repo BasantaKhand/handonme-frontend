@@ -1,31 +1,39 @@
 "use client";
 
 import Link from "next/link";
-import { resolveImageUrl, priceLabel, subjectEmoji, formatDate } from "@/lib/utils";
-import type { Book, Chat, Message } from "@/types";
+import { resolveImageUrl, priceLabel, subjectEmoji } from "@/lib/utils";
+import MeetupCard from "./MeetupCard";
+import QuickActions from "./QuickActions";
+import type { Book, Chat, Meetup } from "@/types";
 
 interface ChatPanelProps {
   chat: Chat | null;
-  messages: Message[];
+  meetup: Meetup | null;
+  currentUserId?: string;
+  onSchedule: () => void;
+  onConfirm: () => void;
+  onDecline: () => void;
   onComplete: () => void;
+  busy?: boolean;
 }
 
-export default function ChatPanel({ chat, messages, onComplete }: ChatPanelProps) {
+export default function ChatPanel({
+  chat,
+  meetup,
+  currentUserId,
+  onSchedule,
+  onConfirm,
+  onDecline,
+  onComplete,
+  busy,
+}: ChatPanelProps) {
   if (!chat) return null;
 
   const book = typeof chat.book === "object" ? (chat.book as Book) : null;
   const cover = book?.photos?.[0] ? resolveImageUrl(book.photos[0]) : "";
 
-  // Most recent meetup proposal, if any, drives the "scheduled" section.
-  const meetupMsg = [...messages]
-    .reverse()
-    .find((m) => m.messageType === "meetup_proposal");
-  const meetup = meetupMsg?.meetup;
-
-  const completed = chat.status === "completed";
-
   return (
-    <aside className="hidden w-[300px] shrink-0 flex-col border-l border-mint-dark bg-cream lg:flex">
+    <aside className="hidden w-[300px] shrink-0 flex-col overflow-y-auto border-l border-mint-dark bg-cream lg:flex">
       <div className="border-b border-mint-dark p-4">
         <div className="text-xs font-semibold uppercase tracking-wide text-muted">
           About this book
@@ -53,29 +61,33 @@ export default function ChatPanel({ chat, messages, onComplete }: ChatPanelProps
         <div className="p-4 text-sm text-muted">No book linked to this chat.</div>
       )}
 
-      {/* Meetup details, when one has been proposed. */}
+      {/* Meetup section */}
       <div className="border-t border-mint-dark p-4">
-        <div className="mb-2 text-xs font-semibold uppercase tracking-wide text-muted">
+        <div className="mb-3 text-xs font-semibold uppercase tracking-wide text-muted">
           Meetup
         </div>
-        {meetup ? (
-          <div className="rounded-lg bg-mint px-3 py-2.5 text-sm text-dark">
-            📍 {[formatDate(meetup.date), meetup.time, meetup.location].filter(Boolean).join(" · ")}
-          </div>
-        ) : (
-          <p className="text-xs text-muted">No meetup scheduled yet.</p>
-        )}
-      </div>
 
-      <div className="mt-auto border-t border-mint-dark p-4">
-        <button
-          type="button"
-          onClick={onComplete}
-          disabled={completed}
-          className="w-full rounded-full bg-forest px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-forest-deep disabled:cursor-default disabled:opacity-60"
-        >
-          {completed ? "✓ Exchange Completed" : "Mark as Complete"}
-        </button>
+        {meetup ? (
+          <MeetupCard
+            meetup={meetup}
+            currentUserId={currentUserId}
+            onConfirm={onConfirm}
+            onDecline={onDecline}
+            onComplete={onComplete}
+            busy={busy}
+          />
+        ) : (
+          <p className="mb-3 text-xs text-muted">No meetup scheduled yet.</p>
+        )}
+
+        <div className="mt-3">
+          <QuickActions
+            meetup={meetup}
+            onSchedule={onSchedule}
+            onComplete={onComplete}
+            busy={busy}
+          />
+        </div>
       </div>
     </aside>
   );
