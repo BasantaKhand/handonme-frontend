@@ -77,7 +77,38 @@ export interface Review {
   comment?: string;
   reviewer: User | string;
   reviewee: User | string;
+  book?: Book | string;
+  meetup?: string;
   createdAt?: string;
+}
+
+export type MeetupStatus = "proposed" | "confirmed" | "completed" | "cancelled";
+
+export interface Meetup {
+  _id: string;
+  chat: string;
+  book?: Book | string;
+  proposedBy: string | User;
+  proposedTo: string | User;
+  date: string;
+  time?: string;
+  location: string;
+  safeSpot?: boolean;
+  status: MeetupStatus;
+  completedBy: string[];
+  createdAt?: string;
+  updatedAt?: string;
+}
+
+export type SafeSpotType = "library" | "campus" | "cafe" | "public";
+
+export interface SafeSpot {
+  _id: string;
+  name: string;
+  address?: string;
+  city: string;
+  type: SafeSpotType;
+  coordinates?: { lat?: number; lng?: number };
 }
 
 // Standard API envelope used by the backend (utils/helpers.js).
