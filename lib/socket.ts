@@ -33,6 +33,11 @@ export function disconnect(): void {
   }
 }
 
+/** Join a personal room to receive notifications for this user. */
+export function joinUser(userId: string): void {
+  getSocket().emit("joinUser", userId);
+}
+
 /** Join a chat room to receive its realtime events. */
 export function joinChat(chatId: string): void {
   getSocket().emit("joinChat", chatId);
