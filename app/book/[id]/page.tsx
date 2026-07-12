@@ -7,6 +7,7 @@ import { getToken } from "@/lib/api";
 import { getBookById } from "@/lib/bookApi";
 import { createChat } from "@/lib/chatApi";
 import { getUserReviews } from "@/lib/reviewApi";
+import { addToWishlist, removeFromWishlist, getWishlist } from "@/lib/dashboardApi";
 import toast from "react-hot-toast";
 import Badge from "@/components/ui/Badge";
 import Button from "@/components/ui/Button";
@@ -32,6 +33,8 @@ export default function BookDetailPage({
   const [loading, setLoading] = useState(true);
   const [reviews, setReviews] = useState<Review[]>([]);
   const [reviewsOpen, setReviewsOpen] = useState(false);
+  const [inWishlist, setInWishlist] = useState(false);
+  const [wishBusy, setWishBusy] = useState(false);
 
   // Fetching the book also increments its view count on the backend.
   useEffect(() => {
@@ -55,6 +58,14 @@ export default function BookDetailPage({
       .catch(() => setReviews([]));
   }, [book]);
 
+  // Reflect whether this book is already in the user's wishlist.
+  useEffect(() => {
+    if (!getToken()) return;
+    getWishlist()
+      .then((list) => setInWishlist(list.some((b) => b._id === id)))
+      .catch(() => {});
+  }, [id]);
+
   if (loading) {
     return (
       <div className="mx-auto max-w-[1400px] px-5 py-10 md:px-12">
@@ -77,6 +88,33 @@ export default function BookDetailPage({
   const seller = typeof book.seller === "object" ? (book.seller as User) : null;
   const cover = book.photos?.[0] ? resolveImageUrl(book.photos[0]) : "";
   const emoji = subjectEmoji(book.subject, book.title);
+
+  // Add/remove this book from the wishlist.
+  const toggleWishlist = async () => {
+    if (!getToken()) {
+      toast.error("Please log in to save books.");
+      router.push("/login");
+      return;
+    }
+    setWishBusy(true);
+    try {
+      if (inWishlist) {
+        await removeFromWishlist(book._id);
+        setInWishlist(false);
+        toast.success("Removed from wishlist");
+      } else {
+        await addToWishlist(book._id);
+        setInWishlist(true);
+        toast.success("Saved to wishlist");
+      }
+    } catch (error) {
+      toast.error(
+        error instanceof Error ? error.message : "Could not update wishlist"
+      );
+    } finally {
+      setWishBusy(false);
+    }
+  };
 
   // Create (or reuse) a chat with the seller, then open it. `intent=swap`
   // lets the chat page post a swap proposal. Requires being logged in.
@@ -230,9 +268,10 @@ export default function BookDetailPage({
           <Button
             variant="ghost"
             className="mt-2 w-full"
-            onClick={() => toast.success("Saved to wishlist")}
+            onClick={toggleWishlist}
+            disabled={wishBusy}
           >
-            🔖 Save to Wishlist
+            {inWishlist ? "♥ Remove from Wishlist" : "🔖 Save to Wishlist"}
           </Button>
 
           <div className="mt-4 rounded-[10px] bg-mint px-3.5 py-3 text-xs text-forest">
