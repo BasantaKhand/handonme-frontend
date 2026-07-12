@@ -9,6 +9,7 @@ import { cn, getInitials } from "@/lib/utils";
 import { useAuthStore } from "@/store/useAuthStore";
 import { useChatStore } from "@/store/useChatStore";
 import { joinChat } from "@/lib/socket";
+import NotificationDropdown from "@/components/layout/NotificationDropdown";
 
 const navLinks = [
   { href: "/", label: "Home" },
@@ -115,12 +116,7 @@ export default function Navbar() {
         <div className="flex items-center gap-4">
           {isAuthenticated && user ? (
             <>
-              <button
-                aria-label="Notifications"
-                className="relative hidden text-xl md:inline-flex"
-              >
-                🔔
-              </button>
+              <NotificationDropdown />
 
               <Link
                 href="/list"
