@@ -14,6 +14,7 @@ interface ChatPanelProps {
   onConfirm: () => void;
   onDecline: () => void;
   onComplete: () => void;
+  onReview?: () => void;
   busy?: boolean;
 }
 
@@ -25,6 +26,7 @@ export default function ChatPanel({
   onConfirm,
   onDecline,
   onComplete,
+  onReview,
   busy,
 }: ChatPanelProps) {
   if (!chat) return null;
@@ -33,7 +35,7 @@ export default function ChatPanel({
   const cover = book?.photos?.[0] ? resolveImageUrl(book.photos[0]) : "";
 
   return (
-    <aside className="hidden w-[300px] shrink-0 flex-col overflow-y-auto border-l border-mint-dark bg-cream lg:flex">
+    <aside className="hidden min-h-0 w-[300px] shrink-0 flex-col overflow-y-auto border-l border-mint-dark bg-cream lg:flex">
       <div className="border-b border-mint-dark p-4">
         <div className="text-xs font-semibold uppercase tracking-wide text-muted">
           About this book
@@ -74,6 +76,7 @@ export default function ChatPanel({
             onConfirm={onConfirm}
             onDecline={onDecline}
             onComplete={onComplete}
+            onReview={onReview}
             busy={busy}
           />
         ) : (
