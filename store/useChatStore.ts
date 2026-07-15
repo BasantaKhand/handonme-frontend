@@ -11,6 +11,7 @@ import {
   getChatById,
   createChat,
   getMessages,
+  getUnreadCount,
   sendMessage as apiSendMessage,
   type OfferPayload,
   type MeetupPayload,
@@ -19,6 +20,7 @@ import {
   proposeMeetup as apiProposeMeetup,
   respondToMeetup as apiRespondMeetup,
   markComplete as apiMarkComplete,
+  getChatMeetup,
 } from "@/lib/meetupApi";
 import type { Chat, Message, MessageType, Meetup } from "@/types";
 
@@ -37,6 +39,8 @@ interface ChatState {
   fetchChats: () => Promise<void>;
   fetchChat: (chatId: string) => Promise<void>;
   fetchMessages: (chatId: string) => Promise<void>;
+  fetchActiveMeetup: (chatId: string) => Promise<void>;
+  fetchUnread: () => Promise<void>;
   openChat: (chatId: string) => Promise<void>;
   startChat: (bookId: string, sellerId: string) => Promise<Chat | null>;
   proposeMeetup: (
@@ -108,14 +112,37 @@ export const useChatStore = create<ChatState>((set, get) => ({
     }
   },
 
-  // Select a conversation: load it, load messages, and join its socket room.
+  fetchActiveMeetup: async (chatId) => {
+    try {
+      const meetup = await getChatMeetup(chatId);
+      // Only apply if still viewing this chat.
+      if (get().activeChatId === chatId) set({ activeMeetup: meetup });
+    } catch {
+      /* ignore */
+    }
+  },
+
+  fetchUnread: async () => {
+    try {
+      set({ unreadCount: await getUnreadCount() });
+    } catch {
+      /* ignore */
+    }
+  },
+
+  // Select a conversation: load it, its messages, its meetup, and join the room.
   openChat: async (chatId) => {
     const previous = get().activeChatId;
     if (previous && previous !== chatId) leaveRoom(previous);
-    // Reset the tracked meetup — it's session-scoped (no fetch endpoint).
     set({ activeChatId: chatId, typingUser: null, activeMeetup: null });
     joinRoom(chatId);
-    await Promise.all([get().fetchChat(chatId), get().fetchMessages(chatId)]);
+    await Promise.all([
+      get().fetchChat(chatId),
+      get().fetchMessages(chatId),
+      get().fetchActiveMeetup(chatId),
+    ]);
+    // Opening a chat marks its messages read on the server → refresh the badge.
+    get().fetchUnread();
   },
 
   proposeMeetup: async (chatId, date, time, location, safeSpot) => {
@@ -187,10 +214,16 @@ export const useChatStore = create<ChatState>((set, get) => ({
     const { messages, activeChatId, unreadCount } = get();
     const belongsToActive = messageChatId(message) === activeChatId;
 
-    // De-dupe (socket may echo a message we already appended optimistically).
     if (belongsToActive) {
-      if (messages.some((m) => m._id === message._id)) return;
-      set({ messages: [...messages, message] });
+      // De-dupe (socket may echo a message we already appended optimistically).
+      if (!messages.some((m) => m._id === message._id)) {
+        set({ messages: [...messages, message] });
+      }
+      // Meetup changes always post a system message — keep the card in sync
+      // on both sides (proposed → confirmed → completed).
+      if (message.messageType === "system") {
+        get().fetchActiveMeetup(activeChatId!);
+      }
     } else {
       // A message for a chat we're not viewing → bump the unread badge.
       set({ unreadCount: unreadCount + 1 });
