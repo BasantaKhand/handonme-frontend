@@ -127,7 +127,7 @@ export default function SettingsPage() {
               {t.label}
               <input
                 type="checkbox"
-                checked={prefs[t.key] ?? true}
+                checked={prefs[t.key] ?? false}
                 onChange={(e) => savePrefs(t.key, e.target.checked)}
                 className="h-4 w-4 accent-forest"
               />
