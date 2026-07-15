@@ -66,6 +66,18 @@ export default function LoginPage() {
           <div className="font-display text-[28px] font-extrabold text-dark">Welcome Back</div>
           <div className="mb-7 mt-1 text-sm text-muted">Log in to manage your listings and messages</div>
 
+          <button
+            type="button"
+            onClick={() => toast("Social sign-in coming soon")}
+            className="mb-3 flex w-full items-center justify-center gap-2.5 rounded-[10px] border-[1.5px] border-mint-dark bg-white py-3.5 text-sm font-semibold transition-colors hover:border-forest hover:bg-mint"
+          >
+            🇬 Continue with Google
+          </button>
+
+          <div className="my-5 flex items-center gap-4 text-[13px] text-muted before:h-px before:flex-1 before:bg-mint-dark after:h-px after:flex-1 after:bg-mint-dark">
+            or log in with email
+          </div>
+
           <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
             <Input label="Email Address" type="email" placeholder="you@example.com" error={errors.email?.message} {...register("email")} />
             <Input label="Password" type="password" placeholder="••••••••" error={errors.password?.message} {...register("password")} />
