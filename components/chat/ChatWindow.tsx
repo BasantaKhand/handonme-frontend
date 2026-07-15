@@ -46,7 +46,7 @@ export default function ChatWindow({
   }, [messages, typingUser]);
 
   return (
-    <div className="flex-1 space-y-3 overflow-y-auto p-4">
+    <div className="min-h-0 flex-1 space-y-3 overflow-y-auto p-4">
       {messages.map((m) => {
         const sender = typeof m.sender === "object" ? (m.sender as User) : null;
         const senderId = sender?._id ?? (m.sender as string);
