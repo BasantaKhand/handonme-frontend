@@ -40,6 +40,14 @@ export async function markComplete(meetupId: string): Promise<Meetup> {
   return data.data;
 }
 
+/** GET /api/meetups/chat/:chatId — the latest meetup for a chat (or null). */
+export async function getChatMeetup(chatId: string): Promise<Meetup | null> {
+  const { data } = await api.get<{ data: Meetup | null }>(
+    `/meetups/chat/${chatId}`
+  );
+  return data.data ?? null;
+}
+
 /** GET /api/meetups/safe-spots?city= — suggested safe meetup locations. */
 export async function getSafeSpots(city?: string): Promise<SafeSpot[]> {
   const { data } = await api.get<{ data: SafeSpot[] }>("/meetups/safe-spots", {
