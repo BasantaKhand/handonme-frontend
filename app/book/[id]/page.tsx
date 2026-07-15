@@ -8,6 +8,7 @@ import { getBookById } from "@/lib/bookApi";
 import { createChat } from "@/lib/chatApi";
 import { getUserReviews } from "@/lib/reviewApi";
 import { addToWishlist, removeFromWishlist, getWishlist } from "@/lib/dashboardApi";
+import { useAuthStore } from "@/store/useAuthStore";
 import toast from "react-hot-toast";
 import Badge from "@/components/ui/Badge";
 import Button from "@/components/ui/Button";
@@ -29,12 +30,14 @@ export default function BookDetailPage({
 }) {
   const { id } = use(params);
   const router = useRouter();
+  const currentUser = useAuthStore((s) => s.user);
   const [book, setBook] = useState<Book | null>(null);
   const [loading, setLoading] = useState(true);
   const [reviews, setReviews] = useState<Review[]>([]);
   const [reviewsOpen, setReviewsOpen] = useState(false);
   const [inWishlist, setInWishlist] = useState(false);
   const [wishBusy, setWishBusy] = useState(false);
+  const [activePhoto, setActivePhoto] = useState(0);
 
   // Fetching the book also increments its view count on the backend.
   useEffect(() => {
@@ -86,7 +89,10 @@ export default function BookDetailPage({
   }
 
   const seller = typeof book.seller === "object" ? (book.seller as User) : null;
-  const cover = book.photos?.[0] ? resolveImageUrl(book.photos[0]) : "";
+  const sellerId = seller?._id ?? (typeof book.seller === "string" ? book.seller : "");
+  const currentId = currentUser?._id || currentUser?.id;
+  const isOwner = Boolean(currentId && sellerId && currentId === sellerId);
+  const mainPhoto = book.photos?.[activePhoto] ? resolveImageUrl(book.photos[activePhoto]) : "";
   const emoji = subjectEmoji(book.subject, book.title);
 
   // Add/remove this book from the wishlist.
@@ -157,9 +163,9 @@ export default function BookDetailPage({
         {/* Left: gallery + description */}
         <div>
           <div className="flex h-[360px] items-center justify-center overflow-hidden rounded-[14px] bg-mint text-[100px]">
-            {cover ? (
+            {mainPhoto ? (
               // eslint-disable-next-line @next/next/no-img-element
-              <img src={cover} alt={book.title} className="h-full w-full object-cover" />
+              <img src={mainPhoto} alt={book.title} className="h-full w-full object-cover" />
             ) : (
               <span aria-hidden>{emoji}</span>
             )}
@@ -167,14 +173,19 @@ export default function BookDetailPage({
 
           {book.photos && book.photos.length > 1 && (
             <div className="mt-3 flex gap-2.5">
-              {book.photos.slice(0, 4).map((p, i) => (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img
+              {book.photos.map((p, i) => (
+                <button
                   key={i}
-                  src={resolveImageUrl(p)}
-                  alt=""
-                  className="h-[72px] w-[72px] rounded-lg border-2 border-transparent object-cover hover:border-forest"
-                />
+                  type="button"
+                  onClick={() => setActivePhoto(i)}
+                  className={
+                    "h-[72px] w-[72px] overflow-hidden rounded-lg border-2 transition-colors " +
+                    (i === activePhoto ? "border-forest" : "border-transparent hover:border-forest")
+                  }
+                >
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src={resolveImageUrl(p)} alt="" className="h-full w-full object-cover" />
+                </button>
               ))}
             </div>
           )}
@@ -251,33 +262,47 @@ export default function BookDetailPage({
             </div>
           )}
 
-          <div className="mt-4 flex gap-2.5">
-            {book.exchangeType !== "Cash" && (
-              <Button
-                variant="outline"
-                className="flex-1"
-                onClick={() => contactSeller("swap")}
-              >
-                🔄 Propose Swap
+          {isOwner ? (
+            // The owner viewing their own listing gets management actions.
+            <div className="mt-4 space-y-2">
+              <div className="rounded-[10px] bg-mint px-3.5 py-3 text-xs text-forest">
+                📖 This is your listing.
+              </div>
+              <Button className="w-full" onClick={() => router.push(`/list?edit=${book._id}`)}>
+                ✏️ Edit Listing
               </Button>
-            )}
-            <Button className="flex-1" onClick={() => contactSeller()}>
-              💬 Message Seller
-            </Button>
-          </div>
-          <Button
-            variant="ghost"
-            className="mt-2 w-full"
-            onClick={toggleWishlist}
-            disabled={wishBusy}
-          >
-            {inWishlist ? "♥ Remove from Wishlist" : "🔖 Save to Wishlist"}
-          </Button>
+            </div>
+          ) : (
+            <>
+              <div className="mt-4 flex gap-2.5">
+                {book.exchangeType !== "Cash" && (
+                  <Button
+                    variant="outline"
+                    className="flex-1"
+                    onClick={() => contactSeller("swap")}
+                  >
+                    🔄 Propose Swap
+                  </Button>
+                )}
+                <Button className="flex-1" onClick={() => contactSeller()}>
+                  💬 Message Seller
+                </Button>
+              </div>
+              <Button
+                variant="ghost"
+                className="mt-2 w-full"
+                onClick={toggleWishlist}
+                disabled={wishBusy}
+              >
+                {inWishlist ? "♥ Remove from Wishlist" : "🔖 Save to Wishlist"}
+              </Button>
 
-          <div className="mt-4 rounded-[10px] bg-mint px-3.5 py-3 text-xs text-forest">
-            🛡️ <strong>Safety Note:</strong> Always meet in a public place.
-            HandOnMe will suggest a safe spot near you when you schedule a meetup.
-          </div>
+              <div className="mt-4 rounded-[10px] bg-mint px-3.5 py-3 text-xs text-forest">
+                🛡️ <strong>Safety Note:</strong> Always meet in a public place.
+                HandOnMe will suggest a safe spot near you when you schedule a meetup.
+              </div>
+            </>
+          )}
         </div>
       </div>
 
