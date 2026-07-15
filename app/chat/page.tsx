@@ -33,7 +33,7 @@ function ChatContent() {
     respondMeetup,
     markMeetupComplete,
     connectSocket,
-    clearUnread,
+    fetchUnread,
   } = useChatStore();
 
   const [modalOpen, setModalOpen] = useState(false);
@@ -52,7 +52,7 @@ function ChatContent() {
     if (!initialized) loadUser();
     connectSocket();
     fetchChats();
-    clearUnread();
+    fetchUnread();
     return () => {
       if (activeRef.current) leaveChat(activeRef.current);
     };
@@ -94,6 +94,27 @@ function ChatContent() {
       ? (activeChat.book as Book)
       : null;
 
+  // The seller owns the book; quick replies ("Is this still available?") are
+  // buyer-oriented, so only show them to the non-seller participant.
+  const bookSellerId =
+    book && typeof book.seller === "string"
+      ? book.seller
+      : (book?.seller as User | undefined)?._id;
+  const isBuyer = !bookSellerId || bookSellerId !== currentId;
+
+  // Navigate to the review screen for a completed exchange.
+  const goReview = () => {
+    if (!activeMeetup) return;
+    const query = new URLSearchParams({
+      meetupId: activeMeetup._id,
+      user: partner?._id ?? "",
+      name: partner?.name ?? "",
+      book: book?.title ?? "",
+      price: String(book?.price ?? 0),
+    });
+    router.push(`/complete?${query.toString()}`);
+  };
+
   const handleRespond = async (action: "confirm" | "cancel") => {
     setBusy(true);
     const updated = await respondMeetup(action);
@@ -130,13 +151,13 @@ function ChatContent() {
       <h1 className="mb-4 text-2xl font-bold text-dark">Messages</h1>
 
       <div className="grid h-[72vh] grid-cols-1 overflow-hidden rounded-2xl border border-mint-dark bg-white md:grid-cols-[320px_1fr] lg:grid-cols-[320px_1fr_300px]">
-        {/* Conversation list */}
-        <aside className="hidden border-r border-mint-dark md:block md:overflow-y-auto">
+        {/* Conversation list (scrolls independently) */}
+        <aside className="hidden min-h-0 border-r border-mint-dark md:block md:overflow-y-auto">
           <ChatList chats={chats} activeChatId={activeChatId} onSelect={openChat} />
         </aside>
 
         {/* Active conversation */}
-        <section className="flex min-w-0 flex-col">
+        <section className="flex min-h-0 min-w-0 flex-col">
           {activeChatId ? (
             <>
               <header className="flex items-center gap-3 border-b border-mint-dark px-4 py-3">
@@ -163,7 +184,11 @@ function ChatContent() {
                 typingUser={typingUser}
               />
 
-              <ChatInput chatId={activeChatId} userName={user?.name || "Someone"} />
+              <ChatInput
+                chatId={activeChatId}
+                userName={user?.name || "Someone"}
+                showQuickReplies={isBuyer}
+              />
             </>
           ) : (
             <div className="flex flex-1 items-center justify-center text-sm text-muted">
@@ -181,6 +206,7 @@ function ChatContent() {
           onConfirm={() => handleRespond("confirm")}
           onDecline={() => handleRespond("cancel")}
           onComplete={handleComplete}
+          onReview={goReview}
           busy={busy}
         />
       </div>
