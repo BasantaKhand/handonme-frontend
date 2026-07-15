@@ -27,8 +27,6 @@ const exchangeTypes: { value: ExchangeType; label: string }[] = [
   { value: "Free", label: "🎁 Free" },
 ];
 
-const steps = ["📸 Photos", "📝 Book Details", "💰 Pricing", "👁 Review"];
-
 const tips = [
   { icon: "📸", title: "Good Photos = Faster Sale", desc: "Clear photos of front, back, and inside pages build trust and get 3x more responses." },
   { icon: "✅", title: "Be Accurate About Condition", desc: "Honest condition descriptions lead to better reviews and fewer disputes." },
@@ -56,13 +54,24 @@ function ListBookForm() {
 
   const condition = watch("condition");
   const exchangeType = watch("exchangeType");
+  const title = watch("title");
+  const author = watch("author");
+  const price = watch("price");
+
+  // Progress reflects what the user has actually filled in (any order).
+  const stepStatus = [
+    { label: "📸 Photos", done: photos.length >= 1 },
+    { label: "📝 Book Details", done: Boolean(title?.trim() && author?.trim()) },
+    { label: "💰 Pricing", done: exchangeType === "Free" || Number(price) > 0 },
+  ];
+  const allDone = stepStatus.every((s) => s.done);
+  const steps = [...stepStatus, { label: "👁 Review", done: allDone }];
+  const currentIndex = steps.findIndex((s) => !s.done);
 
   // Require auth up front (also guards direct visits to /list?edit=...).
+  // No toast here — the login page is where we send them, which is self-explanatory.
   useEffect(() => {
-    if (!getToken()) {
-      toast.error("Please log in to list a book.");
-      router.push("/login");
-    }
+    if (!getToken()) router.replace("/login");
   }, [router]);
 
   // In edit mode, load the existing listing and prefill the form.
@@ -92,8 +101,7 @@ function ListBookForm() {
 
   const onSubmit = async (values: BookInput) => {
     if (!getToken()) {
-      toast.error("Please log in to list a book.");
-      router.push("/login");
+      router.replace("/login");
       return;
     }
     try {
@@ -127,23 +135,26 @@ function ListBookForm() {
           : "Complete all steps to publish your listing"}
       </p>
 
-      {/* Progress steps */}
+      {/* Progress steps — reflect what has actually been filled in. */}
       <div className="mb-9 flex">
-        {steps.map((s, i) => (
-          <div
-            key={s}
-            className={cn(
-              "flex-1 border-b-[3px] px-5 py-3 text-center text-[13px] font-semibold",
-              i === 1
-                ? "border-forest bg-mint text-forest"
-                : i === 0
+        {steps.map((s, i) => {
+          const isCurrent = i === currentIndex;
+          return (
+            <div
+              key={s.label}
+              className={cn(
+                "flex-1 border-b-[3px] px-5 py-3 text-center text-[13px] font-semibold",
+                s.done
                   ? "border-forest text-forest"
-                  : "border-mint-dark text-muted"
-            )}
-          >
-            {i === 0 ? "✓ Photos" : s}
-          </div>
-        ))}
+                  : isCurrent
+                    ? "border-forest bg-mint text-forest"
+                    : "border-mint-dark text-muted"
+              )}
+            >
+              {s.done ? `✓ ${s.label.replace(/^\S+\s/, "")}` : s.label}
+            </div>
+          );
+        })}
       </div>
 
       <form
