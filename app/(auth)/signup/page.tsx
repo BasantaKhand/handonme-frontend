@@ -86,14 +86,18 @@ export default function SignupPage() {
             <Input label="Email Address" type="email" placeholder="basanta@example.com" error={errors.email?.message} {...field("email")} />
             <div>
               <label className="mb-1.5 block text-[13px] font-semibold text-mid">Location</label>
-              <select
-                className="w-full rounded-[10px] border-[1.5px] border-mint-dark bg-white px-4 py-3 text-sm text-dark focus:border-forest focus:outline-none"
+              {/* Free text + suggestions: users can type any location or pick one. */}
+              <input
+                list="location-options"
+                placeholder="Type or pick your city / area"
+                className="w-full rounded-[10px] border-[1.5px] border-mint-dark bg-white px-4 py-3 text-sm text-dark placeholder:text-muted focus:border-forest focus:outline-none"
                 {...field("location")}
-              >
+              />
+              <datalist id="location-options">
                 {cities.map((c) => (
-                  <option key={c}>{c}</option>
+                  <option key={c} value={c} />
                 ))}
-              </select>
+              </datalist>
             </div>
             <Input label="Password" type="password" placeholder="At least 6 characters" error={errors.password?.message} {...field("password")} />
             <Input label="Confirm Password" type="password" placeholder="Re-enter your password" error={errors.confirmPassword?.message} {...field("confirmPassword")} />
