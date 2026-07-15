@@ -9,6 +9,7 @@ interface MeetupCardProps {
   onConfirm: () => void;
   onDecline: () => void;
   onComplete: () => void;
+  onReview?: () => void;
   busy?: boolean;
 }
 
@@ -28,6 +29,7 @@ export default function MeetupCard({
   onConfirm,
   onDecline,
   onComplete,
+  onReview,
   busy,
 }: MeetupCardProps) {
   const isRecipient = asId(meetup.proposedTo) === currentUserId;
@@ -110,7 +112,18 @@ export default function MeetupCard({
       )}
 
       {meetup.status === "completed" && (
-        <p className="mt-3 text-xs font-medium text-forest">✓ Exchange completed</p>
+        <div className="mt-3">
+          <p className="text-xs font-medium text-forest">✓ Exchange completed</p>
+          {onReview && (
+            <button
+              type="button"
+              onClick={onReview}
+              className="mt-2 w-full rounded-full border border-forest px-3 py-2 text-xs font-semibold text-forest hover:bg-mint"
+            >
+              ⭐ Leave a Review
+            </button>
+          )}
+        </div>
       )}
     </div>
   );
