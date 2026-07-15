@@ -9,9 +9,14 @@ import QuickReplies from "./QuickReplies";
 interface ChatInputProps {
   chatId: string;
   userName: string;
+  showQuickReplies?: boolean;
 }
 
-export default function ChatInput({ chatId, userName }: ChatInputProps) {
+export default function ChatInput({
+  chatId,
+  userName,
+  showQuickReplies = true,
+}: ChatInputProps) {
   const [draft, setDraft] = useState("");
   const [sending, setSending] = useState(false);
   const sendMessage = useChatStore((s) => s.sendMessage);
@@ -40,7 +45,7 @@ export default function ChatInput({ chatId, userName }: ChatInputProps) {
 
   return (
     <div className="border-t border-mint-dark">
-      <QuickReplies onSend={submit} disabled={sending} />
+      {showQuickReplies && <QuickReplies onSend={submit} disabled={sending} />}
       <form
         onSubmit={(e) => {
           e.preventDefault();
