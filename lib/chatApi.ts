@@ -35,6 +35,14 @@ export async function createChat(
   return data.data;
 }
 
+/** GET /api/chats/unread-count — number of unread messages for the user. */
+export async function getUnreadCount(): Promise<number> {
+  const { data } = await api.get<{ data: { count: number } }>(
+    "/chats/unread-count"
+  );
+  return data.data?.count ?? 0;
+}
+
 /** GET /api/chats/:id/messages — messages for a conversation. */
 export async function getMessages(chatId: string): Promise<Message[]> {
   const { data } = await api.get<{ data: Message[] }>(
