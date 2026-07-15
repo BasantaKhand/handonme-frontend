@@ -42,9 +42,15 @@ export default function ChatList({
     );
   }
 
+  // Newest activity first; a brand-new chat (no lastMessageAt) falls back to
+  // its updated/created time so it appears at the top, not the bottom.
+  const activityTime = (c: Chat) =>
+    new Date(c.lastMessageAt || c.updatedAt || c.createdAt || 0).getTime();
+  const sorted = [...chats].sort((a, b) => activityTime(b) - activityTime(a));
+
   return (
     <ul className="divide-y divide-mint-dark">
-      {chats.map((chat) => {
+      {sorted.map((chat) => {
         const partner = otherParticipant(chat, currentId);
         const preview = previewText(chat);
         const active = chat._id === activeChatId;
