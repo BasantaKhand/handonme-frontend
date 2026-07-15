@@ -24,7 +24,8 @@ export default function Navbar() {
   const router = useRouter();
   const { user, isAuthenticated, initialized, loadUser, logout } =
     useAuthStore();
-  const { unreadCount, chats, fetchChats, connectSocket } = useChatStore();
+  const { unreadCount, chats, fetchChats, fetchUnread, connectSocket } =
+    useChatStore();
 
   const [open, setOpen] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
@@ -41,8 +42,16 @@ export default function Navbar() {
     if (!isAuthenticated) return;
     connectSocket();
     fetchChats();
+    fetchUnread();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isAuthenticated]);
+
+  // Refresh the unread badge whenever the route changes (e.g. after reading a
+  // chat, which marks messages read on the server).
+  useEffect(() => {
+    if (isAuthenticated) fetchUnread();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pathname]);
 
   // Join every chat room so incoming messages bump the unread badge anywhere.
   useEffect(() => {
