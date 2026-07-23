@@ -23,6 +23,7 @@ function VerifyContent() {
   const { verifyOTP, resendOTP, isLoading } = useAuthStore();
   const [digits, setDigits] = useState<string[]>(Array(OTP_LENGTH).fill(""));
   const [seconds, setSeconds] = useState(300);
+  const [resending, setResending] = useState(false);
   const inputs = useRef<(HTMLInputElement | null)[]>([]);
 
   useEffect(() => {
@@ -81,12 +82,16 @@ function VerifyContent() {
 
   const handleResend = async () => {
     if (!email) return toast.error("Missing email. Please sign up again.");
+    if (resending) return;
+    setResending(true);
     try {
       await resendOTP(email);
       setSeconds(300);
       toast.success("A new OTP has been sent.");
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Could not resend OTP");
+    } finally {
+      setResending(false);
     }
   };
 
@@ -135,8 +140,15 @@ function VerifyContent() {
 
         <div className="mt-4 text-[13px] text-muted">
           Didn&apos;t receive it?{" "}
-          <button onClick={handleResend} className="font-semibold text-forest hover:underline">
-            Resend Code
+          <button
+            onClick={handleResend}
+            disabled={resending}
+            className="inline-flex items-center gap-1.5 font-semibold text-forest hover:underline disabled:opacity-60"
+          >
+            {resending && (
+              <span className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-forest border-t-transparent" />
+            )}
+            {resending ? "Sending…" : "Resend Code"}
           </button>
         </div>
 

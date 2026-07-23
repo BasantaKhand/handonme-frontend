@@ -13,6 +13,10 @@ const conditionVariant: Record<string, "green" | "warn" | "red"> = {
 export default function BookCard({ book }: { book: Book }) {
   const cover = book.photos?.[0] ? resolveImageUrl(book.photos[0]) : "";
   const seller = typeof book.seller === "object" ? (book.seller as User) : null;
+  // Highlight very recent listings (last 24h) so they stand out in the grid.
+  const isNew = book.createdAt
+    ? Date.now() - new Date(book.createdAt).getTime() < 24 * 60 * 60 * 1000
+    : false;
   const swapLabel =
     book.exchangeType === "Swap"
       ? "Swap Only"
@@ -28,7 +32,12 @@ export default function BookCard({ book }: { book: Book }) {
       className="group block overflow-hidden rounded-[14px] border border-mint-dark bg-white shadow-card transition-all duration-200 hover:-translate-y-1 hover:shadow-card-lg"
     >
       {/* Thumbnail */}
-      <div className="flex h-40 items-center justify-center bg-mint text-6xl">
+      <div className="relative flex h-40 items-center justify-center bg-mint text-6xl">
+        {isNew && (
+          <span className="absolute left-2.5 top-2.5 z-10 rounded-full bg-gold px-2.5 py-1 text-[10px] font-bold uppercase tracking-wide text-white shadow-card">
+            New
+          </span>
+        )}
         {cover ? (
           // eslint-disable-next-line @next/next/no-img-element
           <img

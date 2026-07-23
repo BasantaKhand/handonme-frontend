@@ -26,8 +26,20 @@ export default function SignupPage() {
   const {
     register: field,
     handleSubmit,
+    watch,
     formState: { errors, isSubmitting },
   } = useForm<SignupInput>({ resolver: zodResolver(signupSchema) });
+
+  // Error prevention: keep the submit button disabled until every required
+  // field has a value, so users can't submit an obviously incomplete form.
+  const values = watch();
+  const allFieldsFilled = Boolean(
+    values.name?.trim() &&
+      values.email?.trim() &&
+      values.location?.trim() &&
+      values.password &&
+      values.confirmPassword
+  );
 
   const onSubmit = async (values: SignupInput) => {
     try {
@@ -101,9 +113,21 @@ export default function SignupPage() {
             </div>
             <Input label="Password" type="password" placeholder="At least 6 characters" error={errors.password?.message} {...field("password")} />
             <Input label="Confirm Password" type="password" placeholder="Re-enter your password" error={errors.confirmPassword?.message} {...field("confirmPassword")} />
-            <Button type="submit" size="lg" className="w-full" isLoading={isSubmitting}>
-              Create Account →
+            <Button
+              type="submit"
+              size="lg"
+              className="w-full"
+              isLoading={isSubmitting}
+              disabled={!allFieldsFilled}
+            >
+              {isSubmitting ? "Creating account…" : "Create Account →"}
             </Button>
+            <Link
+              href="/"
+              className="block w-full rounded-full border-2 border-mint-dark py-3 text-center text-sm font-semibold text-mid transition-colors hover:border-forest hover:text-forest"
+            >
+              Cancel
+            </Link>
           </form>
 
           <div className="mt-5 text-center text-sm text-muted">

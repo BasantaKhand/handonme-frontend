@@ -151,12 +151,18 @@ export default function BookDetailPage({
   return (
     <>
       {/* Breadcrumb */}
-      <div className="mx-auto flex max-w-[1400px] items-center gap-2 px-5 pt-5 text-[13px] text-muted md:px-12">
+      <div className="mx-auto flex max-w-[1400px] flex-wrap items-center gap-2 px-5 pt-5 text-[13px] text-muted md:px-12">
         <Link href="/" className="text-forest">Home</Link>
         <span>›</span>
         <Link href="/search" className="text-forest">Browse</Link>
         <span>›</span>
         <span>{book.title}</span>
+        <Link
+          href="/search"
+          className="ml-auto font-semibold text-forest hover:underline"
+        >
+          ← Back to results
+        </Link>
       </div>
 
       <div className="mx-auto grid max-w-[1400px] gap-10 px-5 py-10 md:grid-cols-[1fr_380px] md:px-12">
@@ -206,13 +212,23 @@ export default function BookDetailPage({
           <div className="font-display my-2 text-[22px] font-bold text-dark">
             {book.title}
           </div>
-          <div className="mb-4 flex flex-wrap gap-2">
+          <div className="mb-3 flex flex-wrap gap-2">
             <Badge variant="green">✓ {book.status}</Badge>
             <Badge variant="green">{book.condition}</Badge>
             {book.exchangeType !== "Cash" && (
               <Badge variant="blue">
                 {book.exchangeType === "Both" ? "Cash + Swap" : book.exchangeType}
               </Badge>
+            )}
+          </div>
+
+          {/* Social proof — viewer interest + verified-seller reassurance. */}
+          <div className="mb-4 flex flex-wrap items-center gap-x-4 gap-y-1 text-[13px] text-muted">
+            <span>👀 {(book.views ?? 0) + 1} people viewed this book</span>
+            {seller?.verificationBadge && seller.verificationBadge !== "None" && (
+              <span className="font-semibold text-forest">
+                ✓ Listed by a verified seller
+              </span>
             )}
           </div>
 

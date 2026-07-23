@@ -10,8 +10,11 @@ import { createBook, updateBook, getBookById } from "@/lib/bookApi";
 import { bookSchema, type BookInput } from "@/lib/validations";
 import Input from "@/components/ui/Input";
 import Button from "@/components/ui/Button";
+import InfoTooltip from "@/components/ui/Tooltip";
 import { cn } from "@/lib/utils";
 import type { BookCondition, ExchangeType } from "@/types";
+
+const DESCRIPTION_MAX = 500;
 
 const conditions: { value: BookCondition; label: string }[] = [
   { value: "Like New", label: "📗 Like New" },
@@ -39,6 +42,7 @@ function ListBookForm() {
   const searchParams = useSearchParams();
   const editId = searchParams.get("edit");
   const [photos, setPhotos] = useState<File[]>([]);
+  const [uploadingPhotos, setUploadingPhotos] = useState(false);
 
   const {
     register,
@@ -57,6 +61,18 @@ function ListBookForm() {
   const title = watch("title");
   const author = watch("author");
   const price = watch("price");
+  const description = watch("description") ?? "";
+
+  // Simulate a brief processing step so selecting photos gives visible feedback.
+  const handlePhotoSelect = (files: FileList | null) => {
+    const picked = Array.from(files ?? []).slice(0, 5);
+    if (!picked.length) return;
+    setUploadingPhotos(true);
+    setTimeout(() => {
+      setPhotos(picked);
+      setUploadingPhotos(false);
+    }, 700);
+  };
 
   // Progress reflects what the user has actually filled in (any order).
   const stepStatus = [
@@ -168,22 +184,31 @@ function ListBookForm() {
               📸 Book Photos
             </div>
             <label className="flex cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed border-mint-dark p-12 text-center transition-colors hover:border-forest hover:bg-mint">
-              <div className="mb-3 text-5xl">📷</div>
-              <div className="font-semibold text-dark">
-                {photos.length ? `${photos.length} photo(s) selected` : "Upload Photos of the Book"}
-              </div>
-              <div className="mt-1 text-[13px] text-muted">
-                Minimum 2 photos recommended · Front cover + inside pages
-              </div>
-              <span className="mt-4 rounded-full border-2 border-forest px-[18px] py-[9px] text-[13px] font-semibold text-forest">
-                Choose Photos
-              </span>
+              {uploadingPhotos ? (
+                <>
+                  <span className="mb-3 h-10 w-10 animate-spin rounded-full border-4 border-forest border-t-transparent" />
+                  <div className="font-semibold text-forest">Uploading photos…</div>
+                </>
+              ) : (
+                <>
+                  <div className="mb-3 text-5xl">📷</div>
+                  <div className="font-semibold text-dark">
+                    {photos.length ? `${photos.length} photo(s) selected` : "Upload Photos of the Book"}
+                  </div>
+                  <div className="mt-1 text-[13px] text-muted">
+                    Minimum 2 photos recommended · Front cover + inside pages
+                  </div>
+                  <span className="mt-4 rounded-full border-2 border-forest px-[18px] py-[9px] text-[13px] font-semibold text-forest">
+                    Choose Photos
+                  </span>
+                </>
+              )}
               <input
                 type="file"
                 accept="image/*"
                 multiple
                 className="hidden"
-                onChange={(e) => setPhotos(Array.from(e.target.files ?? []).slice(0, 5))}
+                onChange={(e) => handlePhotoSelect(e.target.files)}
               />
             </label>
           </div>
@@ -222,7 +247,10 @@ function ListBookForm() {
 
             {/* Condition buttons */}
             <div className="mt-4">
-              <label className="mb-1.5 block text-[13px] font-semibold text-mid">Condition *</label>
+              <label className="mb-1.5 flex items-center gap-1.5 text-[13px] font-semibold text-mid">
+                Condition *
+                <InfoTooltip text="Like New: barely used, no marks. Good: minor wear. Fair: readable with notes/highlights. Worn: heavy wear but usable." />
+              </label>
               <div className="flex flex-wrap gap-2.5">
                 {conditions.map((c) => (
                   <button
@@ -258,7 +286,10 @@ function ListBookForm() {
 
             {/* Exchange type buttons */}
             <div className="mt-4">
-              <label className="mb-1.5 block text-[13px] font-semibold text-mid">Exchange Type</label>
+              <label className="mb-1.5 flex items-center gap-1.5 text-[13px] font-semibold text-mid">
+                Exchange Type
+                <InfoTooltip text="Cash: sell for money. Swap: trade for another book. Cash + Swap: accept either. Free: give it away at no cost." />
+              </label>
               <div className="flex flex-wrap gap-2.5">
                 {exchangeTypes.map((e) => (
                   <button
@@ -285,10 +316,19 @@ function ListBookForm() {
               </label>
               <textarea
                 rows={3}
+                maxLength={DESCRIPTION_MAX}
                 placeholder="Describe the book's condition, any notes inside, or what you'd swap for..."
                 className="w-full rounded-[10px] border-[1.5px] border-mint-dark bg-white px-4 py-3 text-sm text-dark placeholder:text-muted focus:border-forest focus:outline-none"
                 {...register("description")}
               />
+              <div
+                className={cn(
+                  "mt-1 text-right text-xs",
+                  description.length >= DESCRIPTION_MAX ? "text-warn" : "text-muted"
+                )}
+              >
+                {description.length}/{DESCRIPTION_MAX}
+              </div>
             </div>
           </div>
 
@@ -296,7 +336,12 @@ function ListBookForm() {
             <Button type="button" variant="outline" className="flex-1" onClick={() => router.back()}>
               ← Back
             </Button>
-            <Button type="submit" className="flex-[2]" isLoading={isSubmitting}>
+            <Button
+              type="submit"
+              className="flex-[2]"
+              isLoading={isSubmitting}
+              disabled={!editId && !allDone}
+            >
               {editId ? "Save Changes 💾" : "Publish Listing 🚀"}
             </Button>
           </div>

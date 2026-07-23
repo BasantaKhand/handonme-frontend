@@ -94,3 +94,38 @@ body {
 .delay-3 {
   animation-delay: 0.3s;
 }
+
+/* Shimmer skeleton for loading placeholders (gray animated cards). */
+@keyframes shimmer {
+  0% {
+    background-position: -400px 0;
+  }
+  100% {
+    background-position: 400px 0;
+  }
+}
+.skeleton {
+  background: linear-gradient(
+    90deg,
+    var(--mint) 25%,
+    var(--mint-dark) 37%,
+    var(--mint) 63%
+  );
+  background-size: 800px 100%;
+  animation: shimmer 1.4s ease-in-out infinite;
+}
+
+/* Top-of-page route progress bar. */
+@keyframes routeProgressIndeterminate {
+  0% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(100%);
+  }
+}
+
+/* Simple hover/focus tooltip bubble. */
+.ux-tooltip {
+  animation: fadeUp 0.15s ease both;
+}

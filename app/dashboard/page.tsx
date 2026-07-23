@@ -7,6 +7,8 @@ import { getBooks, deleteBook } from "@/lib/bookApi";
 import { getDashboardStats, type DashboardStats } from "@/lib/dashboardApi";
 import { useAuthStore } from "@/store/useAuthStore";
 import Badge from "@/components/ui/Badge";
+import Button from "@/components/ui/Button";
+import Modal from "@/components/ui/Modal";
 import { getInitials, priceLabel, timeAgo } from "@/lib/utils";
 import type { Book } from "@/types";
 
@@ -23,6 +25,7 @@ export default function DashboardOverview() {
   const [books, setBooks] = useState<Book[]>([]);
   const [loading, setLoading] = useState(true);
   const [deletingId, setDeletingId] = useState<string | null>(null);
+  const [bookToDelete, setBookToDelete] = useState<Book | null>(null);
 
   const currentId = user?._id || user?.id;
 
@@ -46,12 +49,14 @@ export default function DashboardOverview() {
     })();
   }, [loadBooks]);
 
-  const handleDelete = async (book: Book) => {
-    if (!window.confirm(`Delete "${book.title}"? This cannot be undone.`)) return;
+  const confirmDelete = async () => {
+    if (!bookToDelete) return;
+    const book = bookToDelete;
     setDeletingId(book._id);
     try {
       await deleteBook(book._id);
       toast.success("Listing deleted");
+      setBookToDelete(null);
       await loadBooks();
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Could not delete listing");
@@ -67,14 +72,41 @@ export default function DashboardOverview() {
     { num: stats?.totalListings ?? 0, label: "Total Listings" },
   ];
 
+  // Profile completion — drives the progress bar/percentage (goal-gradient).
+  const hasStudentId =
+    user?.verificationBadge === "Student" || user?.verificationBadge === "Trusted";
+  const profileSteps = [
+    { label: "Create account", done: true },
+    { label: "Verify email", done: Boolean(user?.isVerified) },
+    { label: "Upload student ID", done: hasStudentId },
+    { label: "List your first book", done: (stats?.totalListings ?? 0) > 0 },
+  ];
+  const completedSteps = profileSteps.filter((s) => s.done).length;
+  const completionPct = Math.round((completedSteps / profileSteps.length) * 100);
+  const hasListings = (stats?.totalListings ?? 0) > 0;
+
   return (
     <>
-      <div className="font-display text-2xl font-extrabold text-dark">
-        Good to see you, {user?.name?.split(" ")[0] ?? "there"}! 👋
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <div className="font-display text-2xl font-extrabold text-dark">
+            Good to see you, {user?.name?.split(" ")[0] ?? "there"}! 👋
+          </div>
+          <p className="mt-1 text-sm text-muted">
+            Here&apos;s what&apos;s happening with your books today.
+          </p>
+        </div>
+        {/* Quick List — one-tap shortcut for returning sellers. */}
+        {hasListings && (
+          <Link
+            href="/list"
+            className="inline-flex items-center gap-1.5 rounded-full bg-forest px-5 py-2.5 text-sm font-semibold text-white transition-all hover:-translate-y-0.5 hover:bg-forest-deep hover:shadow-card"
+          >
+            ⚡ Quick List
+          </Link>
+        )}
       </div>
-      <p className="mb-7 mt-1 text-sm text-muted">
-        Here&apos;s what&apos;s happening with your books today.
-      </p>
+      <div className="mb-7" />
 
       {stats && stats.totalSaved > 0 && (
         <div className="mb-6 rounded-[14px] bg-forest px-5 py-4 text-white">
@@ -87,30 +119,33 @@ export default function DashboardOverview() {
       )}
 
       {/* Profile completion */}
-      <div className="mb-6 rounded-[14px] border border-mint-dark bg-white p-5 shadow-card [border-left:4px_solid_var(--forest)]">
-        <div className="mb-2.5 font-bold text-dark">🚀 Complete Your Profile</div>
-        <div className="flex flex-wrap gap-x-6 gap-y-1 text-[13px]">
-          <span className="text-forest">✅ Create account</span>
-          <span className={user?.isVerified ? "text-forest" : "text-muted"}>
-            {user?.isVerified ? "✅" : "⬜"} Verify email
-          </span>
-          <span
-            className={
-              user?.verificationBadge === "Student" || user?.verificationBadge === "Trusted"
-                ? "text-forest"
-                : "text-muted"
-            }
-          >
-            {user?.verificationBadge === "Student" || user?.verificationBadge === "Trusted"
-              ? "✅"
-              : "⬜"}{" "}
-            Upload student ID
-          </span>
-          <span className={(stats?.totalListings ?? 0) > 0 ? "text-forest" : "text-muted"}>
-            {(stats?.totalListings ?? 0) > 0 ? "✅" : "⬜"} List your first book
-          </span>
+      {completionPct < 100 && (
+        <div className="mb-6 rounded-[14px] border border-mint-dark bg-white p-5 shadow-card [border-left:4px_solid_var(--forest)]">
+          <div className="mb-2 flex items-center justify-between">
+            <div className="font-bold text-dark">🚀 Complete Your Profile</div>
+            <span className="font-display text-sm font-extrabold text-forest">
+              {completionPct}% complete
+            </span>
+          </div>
+          {/* Progress bar toward a complete profile (goal-gradient effect). */}
+          <div className="mb-3 h-2 overflow-hidden rounded-full bg-mint">
+            <div
+              className="h-full rounded-full bg-forest transition-all duration-500"
+              style={{ width: `${completionPct}%` }}
+            />
+          </div>
+          <div className="flex flex-wrap gap-x-6 gap-y-1 text-[13px]">
+            {profileSteps.map((step) => (
+              <span
+                key={step.label}
+                className={step.done ? "text-forest" : "text-muted"}
+              >
+                {step.done ? "✅" : "⬜"} {step.label}
+              </span>
+            ))}
+          </div>
         </div>
-      </div>
+      )}
 
       {/* Stat cards */}
       <div className="mb-7 grid grid-cols-2 gap-4 lg:grid-cols-4">
@@ -194,7 +229,7 @@ export default function DashboardOverview() {
                         </Link>
                         <button
                           type="button"
-                          onClick={() => handleDelete(b)}
+                          onClick={() => setBookToDelete(b)}
                           disabled={deletingId === b._id}
                           className="rounded-full border-2 border-red-200 px-3.5 py-1.5 text-xs font-semibold text-red-500 hover:bg-red-50 disabled:opacity-50"
                         >
@@ -236,6 +271,35 @@ export default function DashboardOverview() {
           ))
         )}
       </div>
+
+      {/* Delete confirmation — user control & error prevention (undo before act). */}
+      <Modal
+        open={Boolean(bookToDelete)}
+        onClose={() => (deletingId ? null : setBookToDelete(null))}
+        title="Delete this listing?"
+      >
+        <p className="text-sm text-muted">
+          Are you sure you want to delete{" "}
+          <strong className="text-dark">{bookToDelete?.title}</strong>? This
+          cannot be undone.
+        </p>
+        <div className="mt-5 flex justify-end gap-3">
+          <Button
+            variant="outline"
+            onClick={() => setBookToDelete(null)}
+            disabled={Boolean(deletingId)}
+          >
+            Cancel
+          </Button>
+          <Button
+            variant="danger"
+            onClick={confirmDelete}
+            isLoading={Boolean(deletingId)}
+          >
+            Delete
+          </Button>
+        </div>
+      </Modal>
     </>
   );
 }

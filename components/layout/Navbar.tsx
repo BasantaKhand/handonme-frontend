@@ -29,7 +29,17 @@ export default function Navbar() {
 
   const [open, setOpen] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
+  const [loggingOut, setLoggingOut] = useState(false);
   const menuRef = useRef<HTMLDivElement | null>(null);
+
+  // Profile is "incomplete" until the user verifies their email and student ID.
+  // Drives a subtle attention dot on the Dashboard nav item (Zeigarnik effect).
+  const profileIncomplete =
+    isAuthenticated &&
+    !!user &&
+    (!user.isVerified ||
+      (user.verificationBadge !== "Student" &&
+        user.verificationBadge !== "Trusted"));
 
   useEffect(() => {
     if (!initialized) loadUser();
@@ -70,11 +80,17 @@ export default function Navbar() {
   }, []);
 
   const handleLogout = () => {
-    logout();
+    if (loggingOut) return;
+    setLoggingOut(true);
     setMenuOpen(false);
     setOpen(false);
-    toast.success("Logged out");
-    router.push("/");
+    // Brief overlay so the sign-out action has visible feedback.
+    setTimeout(() => {
+      logout();
+      toast.success("Logged out");
+      router.push("/");
+      setLoggingOut(false);
+    }, 500);
   };
 
   const isActive = (href: string) =>
@@ -82,6 +98,14 @@ export default function Navbar() {
 
   return (
     <header className="sticky top-0 z-50 border-b border-mint-dark bg-cream/90 backdrop-blur-md">
+      {loggingOut && (
+        <div className="fixed inset-0 z-[90] flex items-center justify-center bg-dark/40 backdrop-blur-sm">
+          <div className="flex items-center gap-3 rounded-xl bg-white px-6 py-4 shadow-card-lg">
+            <span className="h-5 w-5 animate-spin rounded-full border-2 border-forest border-t-transparent" />
+            <span className="text-sm font-semibold text-dark">Logging out…</span>
+          </div>
+        </div>
+      )}
       <nav className="mx-auto flex h-[68px] max-w-[1400px] items-center justify-between px-5 md:px-12">
         {/* Logo */}
         <Link
@@ -98,6 +122,7 @@ export default function Navbar() {
             const active = isActive(link.href);
             const showBadge =
               link.href === "/chat" && isAuthenticated && unreadCount > 0;
+            const showDot = link.href === "/dashboard" && profileIncomplete;
             return (
               <li key={link.href}>
                 <Link
@@ -114,6 +139,12 @@ export default function Navbar() {
                     <span className="absolute -right-4 -top-1 flex h-5 min-w-[20px] items-center justify-center rounded-full bg-forest px-1.5 text-[10px] font-bold text-white">
                       {unreadCount > 9 ? "9+" : unreadCount}
                     </span>
+                  )}
+                  {showDot && (
+                    <span
+                      title="Complete your profile"
+                      className="absolute -right-2.5 -top-0.5 h-2.5 w-2.5 rounded-full bg-gold ring-2 ring-cream"
+                    />
                   )}
                 </Link>
               </li>

@@ -3,6 +3,8 @@ import { Toaster } from "react-hot-toast";
 import "./globals.css";
 import Navbar from "@/components/layout/Navbar";
 import Footer from "@/components/layout/Footer";
+import RouteProgress from "@/components/ui/RouteProgress";
+import HelpButton from "@/components/layout/HelpButton";
 
 export const metadata: Metadata = {
   title: "HandOnMe — Book Exchange Marketplace",
@@ -18,9 +20,11 @@ export default function RootLayout({
   return (
     <html lang="en" className="h-full antialiased">
       <body className="flex min-h-full flex-col bg-cream text-dark">
+        <RouteProgress />
         <Navbar />
         <main className="flex-1">{children}</main>
         <Footer />
+        <HelpButton />
         <Toaster
           position="top-right"
           toastOptions={{

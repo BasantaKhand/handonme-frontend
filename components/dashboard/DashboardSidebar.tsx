@@ -6,15 +6,32 @@ import { useAuthStore } from "@/store/useAuthStore";
 import Badge from "@/components/ui/Badge";
 import { getInitials, cn } from "@/lib/utils";
 
-const items = [
-  { icon: "📊", label: "Overview", href: "/dashboard" },
-  { icon: "📚", label: "My Listings", href: "/dashboard#my-listings" },
-  { icon: "🤝", label: "Exchange History", href: "/dashboard/exchanges" },
-  { icon: "💬", label: "Messages", href: "/chat" },
-  { icon: "❤️", label: "Wishlist", href: "/dashboard/wishlist" },
-  { icon: "✅", label: "Verification", href: "/dashboard/verification" },
-  { icon: "📍", label: "Safe Spots", href: "/dashboard/safe-spots" },
-  { icon: "⚙️", label: "Settings", href: "/dashboard/settings" },
+// Grouped into small labelled sections so the menu is easier to scan
+// (Miller's Law — chunking related items rather than one long list).
+const sections = [
+  {
+    title: "Overview",
+    items: [
+      { icon: "📊", label: "Overview", href: "/dashboard" },
+      { icon: "📚", label: "My Listings", href: "/dashboard#my-listings" },
+    ],
+  },
+  {
+    title: "Activity",
+    items: [
+      { icon: "🤝", label: "Exchange History", href: "/dashboard/exchanges" },
+      { icon: "💬", label: "Messages", href: "/chat" },
+      { icon: "❤️", label: "Wishlist", href: "/dashboard/wishlist" },
+    ],
+  },
+  {
+    title: "Account",
+    items: [
+      { icon: "✅", label: "Verification", href: "/dashboard/verification" },
+      { icon: "📍", label: "Safe Spots", href: "/dashboard/safe-spots" },
+      { icon: "⚙️", label: "Settings", href: "/dashboard/settings" },
+    ],
+  },
 ];
 
 export default function DashboardSidebar() {
@@ -55,20 +72,32 @@ export default function DashboardSidebar() {
           </div>
         )}
       </div>
-      <nav className="space-y-0.5">
-        {items.map((item) => (
-          <Link
-            key={item.label}
-            href={item.href}
-            className={cn(
-              "flex items-center gap-2.5 rounded-[10px] px-4 py-2.5 text-sm font-medium transition-colors",
-              isActive(item.href)
-                ? "bg-forest text-white"
-                : "text-mid hover:bg-mint hover:text-forest"
-            )}
+      <nav className="space-y-5">
+        {sections.map((section, i) => (
+          <div
+            key={section.title}
+            className={cn(i > 0 && "border-t border-mint-dark pt-5")}
           >
-            <span>{item.icon}</span> {item.label}
-          </Link>
+            <div className="mb-1.5 px-4 text-[11px] font-bold uppercase tracking-wide text-muted">
+              {section.title}
+            </div>
+            <div className="space-y-0.5">
+              {section.items.map((item) => (
+                <Link
+                  key={item.label}
+                  href={item.href}
+                  className={cn(
+                    "flex items-center gap-2.5 rounded-[10px] px-4 py-2.5 text-sm font-medium transition-colors",
+                    isActive(item.href)
+                      ? "bg-forest text-white"
+                      : "text-mid hover:bg-mint hover:text-forest"
+                  )}
+                >
+                  <span>{item.icon}</span> {item.label}
+                </Link>
+              ))}
+            </div>
+          </div>
         ))}
       </nav>
     </aside>

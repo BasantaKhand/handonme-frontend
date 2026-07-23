@@ -82,7 +82,7 @@ export default function LoginPage() {
             <Input label="Email Address" type="email" placeholder="you@example.com" error={errors.email?.message} {...register("email")} />
             <Input label="Password" type="password" placeholder="••••••••" error={errors.password?.message} {...register("password")} />
             <Button type="submit" size="lg" className="w-full" isLoading={isSubmitting}>
-              Log In →
+              {isSubmitting ? "Logging in…" : "Log In →"}
             </Button>
           </form>
 

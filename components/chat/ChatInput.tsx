@@ -1,7 +1,7 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { Send } from "lucide-react";
+import { Loader2, Send } from "lucide-react";
 import { emitTyping, emitStopTyping } from "@/lib/socket";
 import { useChatStore } from "@/store/useChatStore";
 import QuickReplies from "./QuickReplies";
@@ -65,7 +65,11 @@ export default function ChatInput({
           disabled={sending}
           className="flex h-10 w-10 items-center justify-center rounded-full bg-forest text-white transition-colors hover:bg-forest-deep disabled:opacity-50"
         >
-          <Send size={18} />
+          {sending ? (
+            <Loader2 size={18} className="animate-spin" />
+          ) : (
+            <Send size={18} />
+          )}
         </button>
       </form>
     </div>
