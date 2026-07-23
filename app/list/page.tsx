@@ -84,6 +84,12 @@ function ListBookForm() {
   const steps = [...stepStatus, { label: "👁 Review", done: allDone }];
   const currentIndex = steps.findIndex((s) => !s.done);
 
+  // Gate the Publish button on the required fields only (title, author, valid
+  // pricing). Photos are recommended but optional, so we don't block on them.
+  const canPublish =
+    Boolean(title?.trim() && author?.trim()) &&
+    (exchangeType === "Free" || Number(price) > 0);
+
   // Require auth up front (also guards direct visits to /list?edit=...).
   // No toast here — the login page is where we send them, which is self-explanatory.
   useEffect(() => {
@@ -340,7 +346,7 @@ function ListBookForm() {
               type="submit"
               className="flex-[2]"
               isLoading={isSubmitting}
-              disabled={!editId && !allDone}
+              disabled={!editId && !canPublish}
             >
               {editId ? "Save Changes 💾" : "Publish Listing 🚀"}
             </Button>

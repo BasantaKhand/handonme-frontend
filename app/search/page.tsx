@@ -22,6 +22,10 @@ const CATEGORIES = ["All Books", "Textbooks", "Programming", "Science", "Fiction
 
 const RECENT_KEY = "handonme:recent-searches";
 
+// TEMP (for screenshots): artificial delay before books appear so the shimmer
+// skeleton stays on screen long enough to capture. Set to 0 to disable.
+const SKELETON_DEBUG_DELAY_MS = 0;
+
 // Terms we can suggest when a search returns nothing (Postel's Law "did you mean").
 const KNOWN_TERMS = [
   "programming", "science", "fiction", "reference", "engineering", "commerce",
@@ -116,6 +120,10 @@ function SearchContent() {
     setError(false);
     (async () => {
       try {
+        // TEMP: hold the skeleton on screen for screenshots (remove when done).
+        if (SKELETON_DEBUG_DELAY_MS > 0) {
+          await new Promise((r) => setTimeout(r, SKELETON_DEBUG_DELAY_MS));
+        }
         const { books } = await getBooks({
           search: term.trim(),
           minPrice: minPrice,
